@@ -119,6 +119,28 @@
 
         <hr style="border-color: var(--border-color); margin: 1.25rem 0;">
 
+        <!-- Jadwal Ujian Section -->
+        <div class="inspector-toolbar mb-3">
+          <div class="inspector-title">
+            <span><i class="fa-solid fa-calendar-days"></i> Modul Jadwal Ujian</span>
+          </div>
+          <div class="form-group mb-2">
+            <label class="form-label">Tampilkan Tabel Jadwal Ujian</label>
+            <select id="select-enable-schedule" class="form-select">
+              <option value="yes">Ya, Tampilkan Tabel Jadwal di Kartu</option>
+              <option value="no">Sembunyikan Tabel Jadwal</option>
+            </select>
+          </div>
+          <div id="schedule-inputs-container">
+            <div id="schedule-rows-list"></div>
+            <button id="btn-add-schedule-row" class="btn btn-secondary btn-sm btn-block mt-2">
+              <i class="fa-solid fa-plus"></i> Tambah Baris Jadwal
+            </button>
+          </div>
+        </div>
+
+        <hr style="border-color: var(--border-color); margin: 1.25rem 0;">
+
         <div class="form-group">
           <label class="form-label">Logo Instansi (PNG/JPG)</label>
           <div class="file-upload-zone" onclick="document.getElementById('file-logo').click()">
@@ -424,7 +446,26 @@
               <div id="qr-code-box" class="element-qr-box"></div>
             </div>
 
-            <!-- Element 6: Tanda Tangan & Stempel -->
+            <!-- Element 6: Tabel Jadwal Ujian -->
+            <div id="el-schedule" class="canvas-element" style="top: 240px; left: 105px; width: 195px;">
+              <table id="canvas-schedule-table" class="element-schedule-container">
+                <thead>
+                  <tr>
+                    <th>Hari/Tgl</th>
+                    <th>Waktu</th>
+                    <th>Mapel</th>
+                  </tr>
+                </thead>
+                <tbody id="canvas-schedule-tbody">
+                  <tr><td>Sen, 10/10</td><td>07.30-09.30</td><td>B. Indonesia</td></tr>
+                  <tr><td>Sen, 10/10</td><td>10.00-11.30</td><td>Pendidikan Agama</td></tr>
+                  <tr><td>Sel, 11/10</td><td>07.30-09.30</td><td>Matematika</td></tr>
+                  <tr><td>Sel, 11/10</td><td>10.00-11.30</td><td>B. Inggris</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Element 7: Tanda Tangan & Stempel -->
             <div id="el-signature" class="canvas-element" style="top: 380px; left: 160px; width: 140px; text-align: center;">
               <div id="text-signer-title" style="font-size: 8px; color: #475569;">Kepala Sekolah,</div>
               <div style="position: relative; height: 50px; display: flex; align-items: center; justify-content: center;">

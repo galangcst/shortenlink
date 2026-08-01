@@ -18,7 +18,14 @@
       signerNip: 'NIP. 19780512 200312 1 004',
       logoUrl: null,
       signatureUrl: null,
-      stampUrl: null
+      stampUrl: null,
+      scheduleEnabled: true,
+      scheduleRows: [
+        { day: 'Sen, 10/10', time: '07.30 - 09.30', subject: 'Bahasa Indonesia' },
+        { day: 'Sen, 10/10', time: '10.00 - 11.30', subject: 'Pendidikan Agama' },
+        { day: 'Sel, 11/10', time: '07.30 - 09.30', subject: 'Matematika' },
+        { day: 'Sel, 11/10', time: '10.00 - 11.30', subject: 'Bahasa Inggris' }
+      ]
     },
     students: [
       { nisn: '0054829102', nama: 'BUDI SANTOSO', kelas: 'XII IPA 1', ruang: 'RUANG 04 / SESI 1', photoUrl: null },
@@ -54,12 +61,14 @@
   document.addEventListener('DOMContentLoaded', () => {
     initTabNavigation();
     initGlobalFormListeners();
+    initScheduleListeners();
     initDataImportListeners();
     initDragAndDropCanvas();
     initInspectorControls();
     initQRControls();
     initPrintControls();
     renderStudentSelectOptions();
+    renderScheduleInputs();
     updateLivePreview();
   });
 
@@ -143,6 +152,73 @@
       img.src = dataUrl;
       img.style.display = 'block';
       showToast('Stempel Sekolah berhasil diunggah!', 'success');
+    });
+  }
+
+  function initScheduleListeners() {
+    const selectEnable = document.getElementById('select-enable-schedule');
+    const scheduleEl = document.getElementById('el-schedule');
+    const container = document.getElementById('schedule-inputs-container');
+
+    if (selectEnable) {
+      selectEnable.addEventListener('change', (e) => {
+        state.global.scheduleEnabled = e.target.value === 'yes';
+        if (scheduleEl) scheduleEl.style.display = state.global.scheduleEnabled ? 'block' : 'none';
+        if (container) container.style.display = state.global.scheduleEnabled ? 'block' : 'none';
+        updateLivePreview();
+      });
+    }
+
+    const addBtn = document.getElementById('btn-add-schedule-row');
+    if (addBtn) {
+      addBtn.addEventListener('click', () => {
+        state.global.scheduleRows.push({ day: 'Sen, 10/10', time: '08.00 - 09.30', subject: 'Mata Pelajaran' });
+        renderScheduleInputs();
+        updateLivePreview();
+      });
+    }
+  }
+
+  function renderScheduleInputs() {
+    const list = document.getElementById('schedule-rows-list');
+    if (!list) return;
+
+    list.innerHTML = state.global.scheduleRows.map((row, idx) => `
+      <div class="form-row mb-1 align-items-center" data-idx="${idx}">
+        <input type="text" class="form-input schedule-input-day" value="${row.day}" placeholder="Hari/Tgl" style="font-size: 11px; padding: 4px;">
+        <input type="text" class="form-input schedule-input-time" value="${row.time}" placeholder="Waktu" style="font-size: 11px; padding: 4px;">
+        <input type="text" class="form-input schedule-input-subject" value="${row.subject}" placeholder="Mapel" style="font-size: 11px; padding: 4px;">
+        <button class="btn btn-secondary btn-sm remove-schedule-btn" style="padding: 2px 6px; font-size: 10px; color: #ef4444;"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('.form-row').forEach(rowDiv => {
+      const idx = parseInt(rowDiv.getAttribute('data-idx'), 10);
+      const dayInput = rowDiv.querySelector('.schedule-input-day');
+      const timeInput = rowDiv.querySelector('.schedule-input-time');
+      const subjectInput = rowDiv.querySelector('.schedule-input-subject');
+      const removeBtn = rowDiv.querySelector('.remove-schedule-btn');
+
+      dayInput.addEventListener('input', (e) => {
+        state.global.scheduleRows[idx].day = e.target.value;
+        updateLivePreview();
+      });
+
+      timeInput.addEventListener('input', (e) => {
+        state.global.scheduleRows[idx].time = e.target.value;
+        updateLivePreview();
+      });
+
+      subjectInput.addEventListener('input', (e) => {
+        state.global.scheduleRows[idx].subject = e.target.value;
+        updateLivePreview();
+      });
+
+      removeBtn.addEventListener('click', () => {
+        state.global.scheduleRows.splice(idx, 1);
+        renderScheduleInputs();
+        updateLivePreview();
+      });
     });
   }
 
@@ -690,6 +766,20 @@
       photoImg.src = student.photoUrl;
     } else {
       photoImg.src = 'https://api.iconify.design/lucide:user.svg?color=%2394a3b8';
+    }
+
+    // Schedule Table Canvas Render
+    const scheduleEl = document.getElementById('el-schedule');
+    const scheduleTbody = document.getElementById('canvas-schedule-tbody');
+    if (scheduleEl && scheduleTbody) {
+      scheduleEl.style.display = state.global.scheduleEnabled ? 'block' : 'none';
+      scheduleTbody.innerHTML = state.global.scheduleRows.map(row => `
+        <tr>
+          <td>${row.day}</td>
+          <td>${row.time}</td>
+          <td><strong>${row.subject}</strong></td>
+        </tr>
+      `).join('');
     }
 
     generateQRCodeForStudent(student);
