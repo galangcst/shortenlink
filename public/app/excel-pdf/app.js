@@ -136,8 +136,9 @@ document.addEventListener('DOMContentLoaded', () => {
             else if (sampleType === 'wide') filename = '03_very_wide_table.xlsx';
 
             try {
-                // Fetch sample file from datasets endpoint
-                const res = await fetch(`/static/../datasets/${filename}`);
+                // Fetch sample file from datasets directory
+                let res = await fetch(`datasets/${filename}`);
+                if (!res.ok) res = await fetch(`../datasets/${filename}`);
                 let blob;
                 if (res.ok) {
                     blob = await res.blob();
