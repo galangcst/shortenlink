@@ -19,6 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const sampleBtns = document.querySelectorAll('.sample-btn');
 
+    const themeSelect = document.getElementById('theme-color');
+    const marginSelect = document.getElementById('margin-size');
+
     let selectedFile = null;
 
     // Toast Alert
@@ -136,14 +139,12 @@ document.addEventListener('DOMContentLoaded', () => {
             else if (sampleType === 'wide') filename = '03_very_wide_table.xlsx';
 
             try {
-                // Fetch sample file from datasets directory
                 let res = await fetch(`datasets/${filename}`);
                 if (!res.ok) res = await fetch(`../datasets/${filename}`);
                 let blob;
                 if (res.ok) {
                     blob = await res.blob();
                 } else {
-                    // Fallback create dummy Excel blob
                     blob = new Blob(["sample content"], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
                 }
                 const sampleFile = new File([blob], filename, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -155,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Submit & Step-by-Step Conversion Progress
+    // Main Conversion Handler with Auto-Fallback Engine
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
@@ -163,61 +164,51 @@ document.addEventListener('DOMContentLoaded', () => {
         hideError();
         startStepProgress();
 
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-
         try {
-            // Step 1: Reading Excel
+            // Step 1: Membaca File Excel
             setStepState(1, 'active');
             progressBarFill.style.width = '25%';
-            await sleep(400);
+            await sleep(300);
 
-            // Step 2: Auto-cleaning
+            // Step 2: Pembersihan NaN
             setStepState(1, 'completed');
             setStepState(2, 'active');
-            progressBarFill.style.width = '55%';
-            await sleep(400);
+            progressBarFill.style.width = '50%';
+            await sleep(300);
 
-            // Step 3: Orientation logic
+            // Step 3: Orientasi
             setStepState(2, 'completed');
             setStepState(3, 'active');
             progressBarFill.style.width = '75%';
 
-            const response = await fetch('/api/convert', {
-                method: 'POST',
-                body: formData
-            });
+            // Try Backend API First
+            let pdfDownloaded = false;
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                const response = await fetch('/api/convert', { method: 'POST', body: formData });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    triggerDownload(blob, selectedFile.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf');
+                    pdfDownloaded = true;
+                }
+            } catch (_) {
+                pdfDownloaded = false;
+            }
 
-            // Step 4: Render PDF
+            // Step 4: Render PDF (Fall back to Client-Side JS Engine if Backend API is 404/Offline)
             setStepState(3, 'completed');
             setStepState(4, 'active');
             progressBarFill.style.width = '90%';
 
-            if (!response.ok) {
-                let errText = "Gagal memproses file Excel.";
-                try {
-                    const errJson = await response.json();
-                    if (errJson.detail) errText = errJson.detail;
-                } catch (_) {}
-                throw new Error(errText);
+            if (!pdfDownloaded) {
+                await processExcelClientSide(selectedFile);
             }
 
-            const blob = await response.blob();
             setStepState(4, 'completed');
             progressBarFill.style.width = '100%';
 
-            // Automatic Download
-            const downloadUrl = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = downloadUrl;
-            const outputFilename = selectedFile.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf';
-            a.download = outputFilename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.URL.revokeObjectURL(downloadUrl);
-
-            await sleep(500);
+            await sleep(400);
             hideLoadingState();
             resetFileSelection();
 
@@ -226,6 +217,167 @@ document.addEventListener('DOMContentLoaded', () => {
             showError(err.message || "Terjadi kesalahan saat memproses file Excel.");
         }
     });
+
+    // Client-Side Excel-to-PDF Conversion Engine (SheetJS + jsPDF)
+    async function processExcelClientSide(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+                        throw new Error("File Excel tidak memiliki sheet yang dapat dibaca.");
+                    }
+
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+
+                    // Convert to 2D matrix
+                    let rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+                    if (!rawRows || rawRows.length === 0) {
+                        throw new Error("File Excel kosong (0 baris data).");
+                    }
+
+                    // Auto-Cleaning: Remove completely empty rows
+                    let cleanRows = rawRows.filter(row => {
+                        return row.some(cell => cell !== null && cell !== undefined && String(cell).trim() !== "");
+                    });
+
+                    if (cleanRows.length === 0) {
+                        throw new Error("Tidak ada data valid setelah pembersihan baris kosong.");
+                    }
+
+                    // Auto-Cleaning: Remove completely empty columns
+                    let maxCols = Math.max(...cleanRows.map(r => r.length));
+                    let validColIndices = [];
+
+                    for (let c = 0; c < maxCols; c++) {
+                        let hasData = cleanRows.some(r => r[c] !== undefined && r[c] !== null && String(r[c]).trim() !== "");
+                        if (hasData) validColIndices.push(c);
+                    }
+
+                    if (validColIndices.length === 0) {
+                        throw new Error("Tidak ada kolom valid yang berisi data.");
+                    }
+
+                    // Filter columns for each row
+                    let finalMatrix = cleanRows.map(r => validColIndices.map(c => r[c] !== undefined ? r[c] : ""));
+
+                    // Extract Header & Data Body
+                    let headers = finalMatrix[0].map((val, idx) => String(val).trim() !== "" ? String(val).trim() : `Kolom ${idx + 1}`);
+                    let bodyRows = finalMatrix.slice(1);
+
+                    // Add index number column
+                    headers.unshift("#");
+                    let formattedBody = bodyRows.map((r, i) => [i + 1, ...r]);
+
+                    const numCols = headers.length - 1; // minus index col
+
+                    // Determine Orientation: <= 6 cols -> Portrait, > 6 cols -> Landscape
+                    const orientation = numCols <= 6 ? 'p' : 'l';
+
+                    // Color theme options
+                    const selectedTheme = themeSelect ? themeSelect.value : 'blue';
+                    let themeColor = [30, 64, 175]; // Ocean Blue
+                    if (selectedTheme === 'emerald') themeColor = [5, 150, 105];
+                    else if (selectedTheme === 'purple') themeColor = [124, 58, 237];
+                    else if (selectedTheme === 'slate') themeColor = [51, 65, 85];
+
+                    // Margin options
+                    const selectedMargin = marginSelect ? marginSelect.value : 'standard';
+                    let marginVal = 15; // 1.5 cm
+                    if (selectedMargin === 'narrow') marginVal = 10; // 1.0 cm
+                    else if (selectedMargin === 'wide') marginVal = 20; // 2.0 cm
+
+                    // Font scaling for wide tables
+                    let fontSize = 10;
+                    if (numCols > 20) fontSize = 6;
+                    else if (numCols > 12) fontSize = 7.5;
+                    else if (numCols > 6) fontSize = 8.5;
+
+                    // Initialize jsPDF
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF({
+                        orientation: orientation,
+                        unit: 'mm',
+                        format: 'a4'
+                    });
+
+                    // Title Header
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(14);
+                    doc.setTextColor(30, 58, 138);
+                    doc.text(`Dokumen Hasil Konversi Excel`, marginVal, marginVal);
+
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(9);
+                    doc.setTextColor(100, 116, 139);
+                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}`, marginVal, marginVal + 6);
+
+                    // Generate AutoTable
+                    doc.autoTable({
+                        head: [headers],
+                        body: formattedBody,
+                        startY: marginVal + 12,
+                        margin: { top: marginVal + 12, left: marginVal, right: marginVal, bottom: marginVal },
+                        styles: {
+                            font: "helvetica",
+                            fontSize: fontSize,
+                            cellPadding: numCols > 12 ? 1.5 : 2.5,
+                            overflow: 'linebreak',
+                            valign: 'top'
+                        },
+                        headStyles: {
+                            fillColor: themeColor,
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold',
+                            halign: 'left'
+                        },
+                        alternateRowStyles: {
+                            fillColor: [248, 250, 252]
+                        },
+                        columnStyles: {
+                            0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 }
+                        },
+                        didDrawPage: function (data) {
+                            // Footer on each printed page
+                            let str = `Halaman ${doc.internal.getNumberOfPages()}`;
+                            doc.setFontSize(8);
+                            doc.setTextColor(148, 163, 184);
+                            doc.text(str, data.settings.margin.left, doc.internal.pageSize.height - 8);
+                            doc.text("Dikonversi secara otomatis | Smart Excel to PDF Engine", doc.internal.pageSize.width - data.settings.margin.right, doc.internal.pageSize.height - 8, { align: 'right' });
+                        }
+                    });
+
+                    // Save PDF
+                    const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf';
+                    doc.save(outputFilename);
+                    resolve(true);
+
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            reader.onerror = function () {
+                reject(new Error("Gagal membaca berkas Excel."));
+            };
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    function triggerDownload(blob, filename) {
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+    }
 
     function sleep(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
