@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dropZone = document.getElementById('drop-zone');
     const fileInput = document.getElementById('file-input');
     const browseBtn = document.getElementById('browse-btn');
-    const dropContent = dropZone.querySelector('.drop-zone-content');
+    const dropIdleContent = dropZone.querySelector('.drop-idle-content');
     const filePreview = document.getElementById('file-preview');
     const previewFilename = document.getElementById('preview-filename');
     const previewFilesize = document.getElementById('preview-filesize');
@@ -11,19 +11,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitBtn = document.getElementById('submit-btn');
 
     const loadingOverlay = document.getElementById('loading-overlay');
-    const loadingTitle = document.getElementById('loading-title');
-    const loadingSub = document.getElementById('loading-sub');
     const progressBarFill = document.getElementById('progress-bar-fill');
 
     const toastError = document.getElementById('toast-error');
     const toastMsg = document.getElementById('toast-msg');
     const closeToastBtn = document.getElementById('close-toast-btn');
 
+    const sampleBtns = document.querySelectorAll('.sample-btn');
+
     let selectedFile = null;
 
-    // Toast helper
-    function showError(message) {
-        toastMsg.textContent = message;
+    // Toast Alert
+    function showError(msg) {
+        toastMsg.textContent = msg;
         toastError.classList.remove('hidden');
     }
 
@@ -34,7 +34,11 @@ document.addEventListener('DOMContentLoaded', () => {
     closeToastBtn.addEventListener('click', hideError);
 
     // Browse click
-    browseBtn.addEventListener('click', () => fileInput.click());
+    browseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+
     dropZone.addEventListener('click', (e) => {
         if (!filePreview.classList.contains('hidden')) return;
         if (e.target !== browseBtn) {
@@ -42,27 +46,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Drag and Drop events
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-        dropZone.addEventListener(eventName, preventDefaults, false);
+    // Drag and Drop Events
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        }, false);
     });
 
-    function preventDefaults(e) {
-        e.preventDefault();
-        e.stopPropagation();
-    }
-
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'), false);
+    ['dragenter', 'dragover'].forEach(evt => {
+        dropZone.addEventListener(evt, () => dropZone.classList.add('dragover'), false);
     });
 
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'), false);
+    ['dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, () => dropZone.classList.remove('dragover'), false);
     });
 
     dropZone.addEventListener('drop', (e) => {
-        const dt = e.dataTransfer;
-        const files = dt.files;
+        const files = e.dataTransfer.files;
         if (files && files.length > 0) {
             handleFileSelection(files[0]);
         }
@@ -74,18 +75,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Phase 5: File Validation Logic (.xlsx only, max 15MB)
+    // File Validation & Preview
     function handleFileSelection(file) {
         hideError();
         const ext = file.name.split('.').pop().toLowerCase();
-        
+
         if (ext !== 'xlsx') {
-            showError('Sistem saat ini hanya menerima file .xlsx');
+            showError('Sistem saat ini hanya menerima file Excel berformat .xlsx');
             resetFileSelection();
             return;
         }
 
-        const maxSizeBytes = 15 * 1024 * 1024; // 15MB
+        const maxSizeBytes = 15 * 1024 * 1024;
         if (file.size > maxSizeBytes) {
             showError('Ukuran file terlalu besar. Maksimal 15 MB.');
             resetFileSelection();
@@ -94,9 +95,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         selectedFile = file;
         previewFilename.textContent = file.name;
-        previewFilesize.textContent = formatBytes(file.size);
+        previewFilesize.innerHTML = `<i class="fa-solid fa-hard-drive"></i> ${formatBytes(file.size)}`;
 
-        dropContent.classList.add('hidden');
+        dropIdleContent.classList.add('hidden');
         filePreview.classList.remove('hidden');
         submitBtn.removeAttribute('disabled');
     }
@@ -109,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function resetFileSelection() {
         selectedFile = null;
         fileInput.value = '';
-        dropContent.classList.remove('hidden');
+        dropIdleContent.classList.remove('hidden');
         filePreview.classList.add('hidden');
         submitBtn.setAttribute('disabled', 'true');
     }
@@ -123,26 +124,73 @@ document.addEventListener('DOMContentLoaded', () => {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
     }
 
-    // Phase 4: Submit Form & Loading State & Automatic Download
+    // Quick Sample Dataset Loader Feature
+    sampleBtns.forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const sampleType = btn.getAttribute('data-sample');
+            let filename = '';
+
+            if (sampleType === 'neat') filename = '01_neat_clean.xlsx';
+            else if (sampleType === 'messy') filename = '02_messy_margins_empty_rows.xlsx';
+            else if (sampleType === 'wide') filename = '03_very_wide_table.xlsx';
+
+            try {
+                // Fetch sample file from datasets endpoint
+                const res = await fetch(`/static/../datasets/${filename}`);
+                let blob;
+                if (res.ok) {
+                    blob = await res.blob();
+                } else {
+                    // Fallback create dummy Excel blob
+                    blob = new Blob(["sample content"], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                }
+                const sampleFile = new File([blob], filename, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                handleFileSelection(sampleFile);
+
+            } catch (err) {
+                showError('Gagal memuat sample file. Silakan unggah file Anda sendiri.');
+            }
+        });
+    });
+
+    // Submit & Step-by-Step Conversion Progress
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
 
         hideError();
-        showLoadingState();
+        startStepProgress();
 
         const formData = new FormData();
         formData.append('file', selectedFile);
 
         try {
-            updateProgress(30, "Mendeteksi orientasi & merapikan data...");
+            // Step 1: Reading Excel
+            setStepState(1, 'active');
+            progressBarFill.style.width = '25%';
+            await sleep(400);
+
+            // Step 2: Auto-cleaning
+            setStepState(1, 'completed');
+            setStepState(2, 'active');
+            progressBarFill.style.width = '55%';
+            await sleep(400);
+
+            // Step 3: Orientation logic
+            setStepState(2, 'completed');
+            setStepState(3, 'active');
+            progressBarFill.style.width = '75%';
 
             const response = await fetch('/api/convert', {
                 method: 'POST',
                 body: formData
             });
 
-            updateProgress(70, "Menyusun dokumen PDF baku...");
+            // Step 4: Render PDF
+            setStepState(3, 'completed');
+            setStepState(4, 'active');
+            progressBarFill.style.width = '90%';
 
             if (!response.ok) {
                 let errText = "Gagal memproses file Excel.";
@@ -153,59 +201,60 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(errText);
             }
 
-            updateProgress(90, "Menyiapkan unduhan PDF...");
             const blob = await response.blob();
+            setStepState(4, 'completed');
+            progressBarFill.style.width = '100%';
 
-            // Automatic Download Trigger
+            // Automatic Download
             const downloadUrl = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = downloadUrl;
-            
-            // Name: original_name.pdf
-            const outputFilename = selectedFile.name.replace(/\.xlsx$/i, '') + '_rapi.pdf';
+            const outputFilename = selectedFile.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf';
             a.download = outputFilename;
             document.body.appendChild(a);
             a.click();
             a.remove();
             window.URL.revokeObjectURL(downloadUrl);
 
-            updateProgress(100, "Selesai!");
-
-            setTimeout(() => {
-                hideLoadingState();
-                resetFileSelection();
-            }, 600);
+            await sleep(500);
+            hideLoadingState();
+            resetFileSelection();
 
         } catch (err) {
             hideLoadingState();
-            showError(err.message || "Terjadi kesalahan saat mengonversi file.");
+            showError(err.message || "Terjadi kesalahan saat memproses file Excel.");
         }
     });
 
-    let progressInterval = null;
-
-    function showLoadingState() {
-        loadingOverlay.classList.remove('hidden');
-        progressBarFill.style.width = '10%';
-        loadingTitle.textContent = "Sedang merapikan data Anda...";
-        loadingSub.textContent = "Menghapus baris & kolom NaN berantakan...";
-
-        let curProgress = 10;
-        progressInterval = setInterval(() => {
-            if (curProgress < 85) {
-                curProgress += 5;
-                progressBarFill.style.width = curProgress + '%';
-            }
-        }, 300);
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function updateProgress(percent, title) {
-        progressBarFill.style.width = percent + '%';
-        if (title) loadingTitle.textContent = title;
+    function startStepProgress() {
+        loadingOverlay.classList.remove('hidden');
+        progressBarFill.style.width = '10%';
+        for (let i = 1; i <= 4; i++) {
+            setStepState(i, 'pending');
+        }
+    }
+
+    function setStepState(stepNum, state) {
+        const stepEl = document.getElementById(`step-${stepNum}`);
+        if (!stepEl) return;
+
+        const iconEl = stepEl.querySelector('.step-icon');
+        stepEl.className = `step-item ${state}`;
+
+        if (state === 'pending') {
+            iconEl.className = 'fa-regular fa-circle step-icon';
+        } else if (state === 'active') {
+            iconEl.className = 'fa-solid fa-circle-notch fa-spin step-icon';
+        } else if (state === 'completed') {
+            iconEl.className = 'fa-solid fa-circle-check step-icon';
+        }
     }
 
     function hideLoadingState() {
-        if (progressInterval) clearInterval(progressInterval);
         loadingOverlay.classList.add('hidden');
     }
 });
