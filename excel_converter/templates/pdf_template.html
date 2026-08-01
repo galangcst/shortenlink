@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title|default("Dokumen Hasil Konversi") }}</title>
+    <style>
+        @page {
+            size: {{ orientation|default("portrait") }};
+            margin: {{ page_margin|default("1.5cm") }};
+            @bottom-right {
+                content: "Halaman " counter(page) " dari " counter(pages);
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 8pt;
+                color: #666;
+            }
+            @bottom-left {
+                content: "Dikonversi secara otomatis | Excel-to-PDF Engine";
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 8pt;
+                color: #888;
+            }
+        }
+
+        body {
+            font-family: Arial, Helvetica, 'DejaVu Sans', sans-serif;
+            font-size: {{ font_size|default("10pt") }};
+            color: #222222;
+            margin: 0;
+            padding: 0;
+            line-height: 1.4;
+        }
+
+        .header-container {
+            margin-bottom: 15px;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 8px;
+        }
+
+        .doc-title {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #1e3a8a;
+            margin: 0 0 4px 0;
+            text-align: left;
+        }
+
+        .doc-meta {
+            font-size: 8.5pt;
+            color: #4b5563;
+            margin: 0;
+        }
+
+        .meta-tag {
+            display: inline-block;
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 8pt;
+            margin-right: 8px;
+        }
+
+        .warning-box {
+            background-color: #fef2f2;
+            border-left: 4px solid #ef4444;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            font-size: 8.5pt;
+            color: #991b1b;
+        }
+
+        table.excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            page-break-inside: auto;
+        }
+
+        table.excel-table thead {
+            display: table-header-group;
+        }
+
+        table.excel-table tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        table.excel-table th {
+            background-color: #1e40af;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: {{ font_size|default("10pt") }};
+            padding: {{ cell_padding|default("6px 8px") }};
+            border: 1px solid #1e3a8a;
+            text-align: left;
+            word-wrap: break-word;
+        }
+
+        table.excel-table td {
+            padding: {{ cell_padding|default("5px 8px") }};
+            border: 1px solid #cbd5e1;
+            font-size: {{ font_size|default("9.5pt") }};
+            word-wrap: break-word;
+            vertical-align: top;
+        }
+
+        table.excel-table tr:nth-child(even) {
+            background-color: #f8fafc;
+        }
+
+        table.excel-table tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .footer-note {
+            margin-top: 15px;
+            font-size: 8pt;
+            color: #64748b;
+            text-align: right;
+        }
+
+        /* Print utility fixes */
+        @media print {
+            body {
+                background: none;
+            }
+            .header-container {
+                page-break-after: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header-container">
+        <h1 class="doc-title">{{ title|default("Dokumen Hasil Konversi Excel") }}</h1>
+        <p class="doc-meta">
+            <span class="meta-tag">Sheet: {{ sheet_name|default("Sheet 1") }}</span>
+            <span class="meta-tag">Orientasi: {{ orientation|upper }}</span>
+            <span class="meta-tag">Total Kolom: {{ num_cols }}</span>
+            <span class="meta-tag">Total Baris: {{ num_rows }}</span>
+        </p>
+    </div>
+
+    {% if warning_msg %}
+    <div class="warning-box">
+        <strong>Perhatian:</strong> {{ warning_msg }}
+    </div>
+    {% endif %}
+
+    <table class="excel-table">
+        <thead>
+            <tr>
+                <th style="width: 35px;" class="text-center">#</th>
+                {% for col in headers %}
+                <th>{{ col }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td class="text-center" style="color: #64748b; font-weight: bold;">{{ loop.index }}</td>
+                {% for cell in row %}
+                <td class="{% if cell is number %}text-right{% endif %}">
+                    {% if cell is none or cell == "" %}
+                        <span style="color: #cbd5e1;">-</span>
+                    {% else %}
+                        {{ cell }}
+                    {% endif %}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer-note">
+        Dicetak pada: {{ current_time }} WIB | Dokumen Rapi Standar
+    </div>
+</body>
+</html>

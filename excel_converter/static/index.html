@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Converter Excel ke PDF Otomatis - Standar Cetak Baku</title>
+    <meta name="description" content="Aplikasi konversi Excel ke PDF otomatis dengan pembersihan data cerdas, auto-orientasi portrait/landscape, dan tata letak terstandarisasi.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="background-globes">
+        <div class="globe globe-1"></div>
+        <div class="globe globe-2"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="badge">
+                <span class="pulse"></span> Cerdas & Otomatis
+            </div>
+            <h1>Smart Excel to PDF Converter</h1>
+            <p>Ubah spreadsheet Excel yang acak-acakan menjadi dokumen PDF standar cetak yang rapi, simetris, dan siap dipresentasikan.</p>
+        </header>
+
+        <!-- Main Card -->
+        <main class="main-card">
+            <!-- Drag & Drop Zone -->
+            <form id="upload-form" class="upload-form">
+                <div id="drop-zone" class="drop-zone">
+                    <input type="file" id="file-input" name="file" accept=".xlsx" hidden>
+                    
+                    <div class="drop-zone-content">
+                        <div class="icon-circle">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <path d="M12 18v-6"/>
+                                <path d="m9 15 3-3 3 3"/>
+                            </svg>
+                        </div>
+                        <h3>Tarik & Lepas File Excel di Sini</h3>
+                        <p class="drop-subtitle">atau <button type="button" id="browse-btn" class="browse-link">Pilih File dari Komputer</button></p>
+                        <div class="file-hint">Hanya mendukung format <strong>.xlsx</strong> (Maksimal 15 MB)</div>
+                    </div>
+
+                    <!-- File Selected Preview -->
+                    <div id="file-preview" class="file-preview hidden">
+                        <div class="preview-icon">📊</div>
+                        <div class="preview-info">
+                            <h4 id="preview-filename">laporan.xlsx</h4>
+                            <span id="preview-filesize">0 KB</span>
+                        </div>
+                        <button type="button" id="remove-file-btn" class="remove-btn" title="Hapus File">&times;</button>
+                    </div>
+                </div>
+
+                <!-- Features list -->
+                <div class="features-grid">
+                    <div class="feature-item">
+                        <span class="feat-icon">✨</span>
+                        <div>
+                            <strong>Pembersihan Otomatis</strong>
+                            <p>Menghapus baris & kolom NaN berantakan secara instan</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="feat-icon">📐</span>
+                        <div>
+                            <strong>Auto Orientasi</strong>
+                            <p>Portrait (≤6 kolom) & Landscape (>6 kolom)</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="feat-icon">📄</span>
+                        <div>
+                            <strong>Standar Cetak Baku</strong>
+                            <p>Header berulang di setiap halaman baru</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submit-btn" class="btn-primary" disabled>
+                    <span>Rapikan & Konversi ke PDF</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+            </form>
+
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="loading-overlay hidden">
+                <div class="spinner-box">
+                    <div class="spinner"></div>
+                </div>
+                <h3 id="loading-title">Sedang merapikan data Anda...</h3>
+                <p id="loading-sub">Mendeteksi jumlah kolom & mengatur orientasi halaman baku</p>
+                <div class="progress-bar-track">
+                    <div id="progress-bar-fill" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- Toast Error Message -->
+            <div id="toast-error" class="toast-error hidden">
+                <span class="toast-icon">⚠️</span>
+                <span id="toast-msg">Sistem saat ini hanya menerima file .xlsx</span>
+                <button type="button" id="close-toast-btn" class="close-toast">&times;</button>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>&copy; 2026 Smart Excel to PDF Engine. Dikembangkan dengan FastAPI & Python Engine.</p>
+        </footer>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

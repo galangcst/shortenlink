@@ -1,0 +1,3 @@
+output_test_pdfs/
+*.pdf
+__pycache__/
