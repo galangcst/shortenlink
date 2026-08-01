@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sampleBtns = document.querySelectorAll('.sample-btn');
 
     const themeSelect = document.getElementById('theme-color');
-    const marginSelect = document.getElementById('margin-size');
+    const printModeSelect = document.getElementById('print-mode');
 
     let selectedFile = null;
 
@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Main Conversion Handler with AI Layout Engine
+    // Main Conversion Handler
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
@@ -218,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Client-Side AI Layout & PDF Generator Engine (SheetJS + jsPDF AutoTable)
+    // Client-Side AI Layout & PDF Generator Engine (Supports 3 Modes: Auto-Fit, Split Column, Executive Cards)
     async function processExcelClientSide(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -234,14 +234,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     const sheetName = workbook.SheetNames[0];
                     const worksheet = workbook.Sheets[sheetName];
 
-                    // Convert to 2D matrix
                     let rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
 
                     if (!rawRows || rawRows.length === 0) {
                         throw new Error("File Excel kosong (0 baris data).");
                     }
 
-                    // Auto-Cleaning: Remove completely empty rows
+                    // Auto-Cleaning: Remove empty rows
                     let cleanRows = rawRows.filter(row => {
                         return row.some(cell => cell !== null && cell !== undefined && String(cell).trim() !== "");
                     });
@@ -250,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         throw new Error("Tidak ada data valid setelah pembersihan baris kosong.");
                     }
 
-                    // Auto-Cleaning: Remove completely empty columns
+                    // Auto-Cleaning: Remove empty columns
                     let maxCols = Math.max(...cleanRows.map(r => r.length));
                     let validColIndices = [];
 
@@ -263,107 +262,185 @@ document.addEventListener('DOMContentLoaded', () => {
                         throw new Error("Tidak ada kolom valid yang berisi data.");
                     }
 
-                    // Filter columns for each row
                     let finalMatrix = cleanRows.map(r => validColIndices.map(c => r[c] !== undefined ? r[c] : ""));
 
-                    // Extract Header & Data Body
                     let rawHeaders = finalMatrix[0].map((val, idx) => String(val).trim() !== "" ? String(val).trim() : `Kolom ${idx + 1}`);
                     let bodyRows = finalMatrix.slice(1);
 
                     const numCols = rawHeaders.length;
-
-                    // AI Layout Analyzer: Detect column types & auto alignment
-                    let colStylesObj = {
-                        0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } // # Index col
-                    };
-
-                    let columnAlignments = [];
-
-                    for (let c = 0; c < numCols; c++) {
-                        const hName = rawHeaders[c].toLowerCase();
-                        const samples = bodyRows.map(r => r[c] !== undefined ? String(r[c]).trim() : "").filter(v => v !== "");
-                        
-                        let align = 'left';
-                        if (anyMatch(hName, ["gaji", "harga", "total", "subtotal", "omset", "bayar", "pajak", "nominal", "rp", "idr", "persen", "%"])) {
-                            align = 'right';
-                        } else if (anyMatch(hName, ["no", "id", "kode", "nim", "nik", "status", "tanggal"])) {
-                            align = 'center';
-                        } else {
-                            // Check samples data pattern
-                            let isNumeric = samples.length > 0 && samples.every(v => !isNaN(v.replace(/,/g, '').replace(/\./g, '')));
-                            if (isNumeric) align = 'right';
-                        }
-
-                        columnAlignments.push(align);
-                        colStylesObj[c + 1] = { halign: align };
-                    }
-
-                    // Prepare Headers & Body with Index
-                    let headers = ["#", ...rawHeaders];
-                    let formattedBody = bodyRows.map((r, i) => [i + 1, ...r]);
-
-                    // Determine Orientation: <= 6 cols -> Portrait ('p'), > 6 cols -> Landscape ('l')
-                    const orientation = numCols <= 6 ? 'p' : 'l';
-
-                    // Theme Colors
+                    const mode = printModeSelect ? printModeSelect.value : 'autofit';
                     const selectedTheme = themeSelect ? themeSelect.value : 'blue';
+
                     let themeColor = [30, 64, 175]; // Ocean Blue
                     if (selectedTheme === 'emerald') themeColor = [5, 150, 105];
                     else if (selectedTheme === 'purple') themeColor = [124, 58, 237];
                     else if (selectedTheme === 'slate') themeColor = [51, 65, 85];
 
-                    // Margins
-                    const selectedMargin = marginSelect ? marginSelect.value : 'standard';
-                    let marginVal = 15;
-                    if (selectedMargin === 'narrow') marginVal = 10;
-                    else if (selectedMargin === 'wide') marginVal = 20;
-
-                    // Font scaling
-                    let fontSize = 10;
-                    if (numCols > 20) fontSize = 6;
-                    else if (numCols > 12) fontSize = 7.5;
-                    else if (numCols > 6) fontSize = 8.5;
-
-                    // Initialize jsPDF
                     const { jsPDF } = window.jspdf;
-                    const doc = new jsPDF({
-                        orientation: orientation,
-                        unit: 'mm',
-                        format: 'a4'
-                    });
 
-                    // Title & AI Badge Header
+                    // MODE 3: AI EXECUTIVE CARDS VIEW (Untuk Keterbacaan Maksimal 100%)
+                    if (mode === 'card') {
+                        const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+                        const margin = 15;
+                        let currentY = margin;
+
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(14);
+                        doc.setTextColor(30, 58, 138);
+                        doc.text(`Laporan Eksekutif Record Data`, margin, currentY);
+
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(8.5);
+                        doc.setTextColor(100, 116, 139);
+                        doc.text(`Sheet: ${sheetName} | Total Record: ${bodyRows.length} | [🎴 Mode AI Executive Cards]`, margin, currentY + 6);
+                        currentY += 16;
+
+                        bodyRows.forEach((row, rowIdx) => {
+                            const cardHeight = Math.min(65, 12 + (numCols * 6));
+                            if (currentY + cardHeight > doc.internal.pageSize.height - margin) {
+                                doc.addPage();
+                                currentY = margin;
+                            }
+
+                            // Card Background Box
+                            doc.setFillColor(248, 250, 252);
+                            doc.setDrawColor(203, 213, 225);
+                            doc.roundedRect(margin, currentY, doc.internal.pageSize.width - (margin * 2), cardHeight, 3, 3, 'FD');
+
+                            // Card Header Strip
+                            doc.setFillColor(themeColor[0], themeColor[1], themeColor[2]);
+                            doc.roundedRect(margin, currentY, doc.internal.pageSize.width - (margin * 2), 8, 3, 3, 'F');
+
+                            doc.setFont("helvetica", "bold");
+                            doc.setFontSize(9);
+                            doc.setTextColor(255, 255, 255);
+                            doc.text(`RECORD DATA #${rowIdx + 1}`, margin + 5, currentY + 5.5);
+
+                            let fieldY = currentY + 14;
+                            rawHeaders.forEach((header, cIdx) => {
+                                const val = row[cIdx] !== undefined ? String(row[cIdx]).trim() : "-";
+                                doc.setFont("helvetica", "bold");
+                                doc.setFontSize(8.5);
+                                doc.setTextColor(71, 85, 105);
+                                doc.text(`${header}:`, margin + 6, fieldY);
+
+                                doc.setFont("helvetica", "normal");
+                                doc.setTextColor(15, 23, 42);
+                                doc.text(val || "-", margin + 55, fieldY);
+
+                                fieldY += 5.5;
+                            });
+
+                            currentY += cardHeight + 8;
+                        });
+
+                        const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_Cards.pdf';
+                        doc.save(outputFilename);
+                        resolve(true);
+                        return;
+                    }
+
+                    // MODE 1 & 2: TABLE VIEW (Auto-Fit or AI Split Column)
+                    // AI Column Alignment Classifier
+                    let colStylesObj = { 0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } };
+                    for (let c = 0; c < numCols; c++) {
+                        const hName = rawHeaders[c].toLowerCase();
+                        const samples = bodyRows.map(r => r[c] !== undefined ? String(r[c]).trim() : "").filter(v => v !== "");
+                        let align = 'left';
+                        if (anyMatch(hName, ["gaji", "harga", "total", "subtotal", "omset", "bayar", "pajak", "nominal", "rp", "idr", "persen", "%"])) {
+                            align = 'right';
+                        } else if (anyMatch(hName, ["no", "id", "kode", "nim", "nik", "status", "tanggal"])) {
+                            align = 'center';
+                        } else if (samples.length > 0 && samples.every(v => !isNaN(v.replace(/,/g, '').replace(/\./g, '')))) {
+                            align = 'right';
+                        }
+                        colStylesObj[c + 1] = { halign: align };
+                    }
+
+                    // MODE 2: SPLIT COLUMN MODE (Memecah tabel lebar > 7 kolom agar font tetap 10pt besar & tidak desak-desakan)
+                    if (mode === 'split' && numCols > 7) {
+                        const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+                        const margin = 12;
+
+                        // Split into groups: Primary Col (0, 1) + Chunk of 5
+                        let primaryIndices = [0, 1];
+                        let restIndices = [];
+                        for (let i = 2; i < numCols; i++) restIndices.push(i);
+
+                        let chunkSize = 5;
+                        let groupCount = Math.ceil(restIndices.length / chunkSize);
+
+                        for (let g = 0; g < groupCount; g++) {
+                            if (g > 0) doc.addPage();
+
+                            let currentIndices = [...primaryIndices, ...restIndices.slice(g * chunkSize, (g + 1) * chunkSize)];
+                            let subHeaders = ["#", ...currentIndices.map(idx => rawHeaders[idx])];
+                            let subBody = bodyRows.map((r, i) => [i + 1, ...currentIndices.map(idx => r[idx] !== undefined ? r[idx] : "")]);
+
+                            let subColStyles = { 0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } };
+                            currentIndices.forEach((origIdx, subIdx) => {
+                                subColStyles[subIdx + 1] = colStylesObj[origIdx + 1];
+                            });
+
+                            doc.setFont("helvetica", "bold");
+                            doc.setFontSize(13);
+                            doc.setTextColor(30, 58, 138);
+                            doc.text(`Dokumen Laporan (Bagian ${g + 1} dari ${groupCount})`, margin, margin);
+
+                            doc.setFont("helvetica", "normal");
+                            doc.setFontSize(8.5);
+                            doc.setTextColor(100, 116, 139);
+                            doc.text(`Sheet: ${sheetName} | [✂️ Mode AI Split Column: Font Jelas 10pt]`, margin, margin + 6);
+
+                            doc.autoTable({
+                                head: [subHeaders],
+                                body: subBody,
+                                startY: margin + 12,
+                                margin: { top: margin + 12, left: margin, right: margin, bottom: margin },
+                                styles: { font: "helvetica", fontSize: 9.5, cellPadding: 3, overflow: 'linebreak' },
+                                headStyles: { fillColor: themeColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+                                alternateRowStyles: { fillColor: [248, 250, 252] },
+                                columnStyles: subColStyles
+                            });
+                        }
+
+                        const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_Split.pdf';
+                        doc.save(outputFilename);
+                        resolve(true);
+                        return;
+                    }
+
+                    // DEFAULT MODE 1: AUTOFIT TABLE MODE
+                    let headers = ["#", ...rawHeaders];
+                    let formattedBody = bodyRows.map((r, i) => [i + 1, ...r]);
+                    const orientation = numCols <= 6 ? 'p' : 'l';
+
+                    let fontSize = 10;
+                    if (numCols > 20) fontSize = 6.5;
+                    else if (numCols > 12) fontSize = 8;
+                    else if (numCols > 6) fontSize = 9;
+
+                    const doc = new jsPDF({ orientation: orientation, unit: 'mm', format: 'a4' });
+                    const margin = 12;
+
                     doc.setFont("helvetica", "bold");
                     doc.setFontSize(14);
                     doc.setTextColor(30, 58, 138);
-                    doc.text(`Dokumen Hasil Konversi Excel`, marginVal, marginVal);
+                    doc.text(`Dokumen Hasil Konversi Excel`, margin, margin);
 
                     doc.setFont("helvetica", "normal");
                     doc.setFontSize(8.5);
                     doc.setTextColor(100, 116, 139);
-                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}  |  [🤖 AI Smart Formatted]`, marginVal, marginVal + 6);
+                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}  |  [📄 Mode AI Auto-Fit]`, margin, margin + 6);
 
-                    // Generate AutoTable with AI Column Alignments
                     doc.autoTable({
                         head: [headers],
                         body: formattedBody,
-                        startY: marginVal + 12,
-                        margin: { top: marginVal + 12, left: marginVal, right: marginVal, bottom: marginVal },
-                        styles: {
-                            font: "helvetica",
-                            fontSize: fontSize,
-                            cellPadding: numCols > 12 ? 1.5 : 2.5,
-                            overflow: 'linebreak',
-                            valign: 'top'
-                        },
-                        headStyles: {
-                            fillColor: themeColor,
-                            textColor: [255, 255, 255],
-                            fontStyle: 'bold'
-                        },
-                        alternateRowStyles: {
-                            fillColor: [248, 250, 252]
-                        },
+                        startY: margin + 12,
+                        margin: { top: margin + 12, left: margin, right: margin, bottom: margin },
+                        styles: { font: "helvetica", fontSize: fontSize, cellPadding: 2.5, overflow: 'linebreak', valign: 'top' },
+                        headStyles: { fillColor: themeColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+                        alternateRowStyles: { fillColor: [248, 250, 252] },
                         columnStyles: colStylesObj,
                         didDrawPage: function (data) {
                             let str = `Halaman ${doc.internal.getNumberOfPages()}`;
