@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Main Conversion Handler with Auto-Fallback Engine
+    // Main Conversion Handler with AI Layout Engine
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
@@ -170,13 +170,13 @@ document.addEventListener('DOMContentLoaded', () => {
             progressBarFill.style.width = '25%';
             await sleep(300);
 
-            // Step 2: Pembersihan NaN
+            // Step 2: AI Pembersihan & Analisis Tipe Data
             setStepState(1, 'completed');
             setStepState(2, 'active');
             progressBarFill.style.width = '50%';
             await sleep(300);
 
-            // Step 3: Orientasi
+            // Step 3: AI Penentu Orientasi & Auto-Align Kolom
             setStepState(2, 'completed');
             setStepState(3, 'active');
             progressBarFill.style.width = '75%';
@@ -189,14 +189,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const response = await fetch('/api/convert', { method: 'POST', body: formData });
                 if (response.ok) {
                     const blob = await response.blob();
-                    triggerDownload(blob, selectedFile.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf');
+                    triggerDownload(blob, selectedFile.name.replace(/\.xlsx$/i, '') + '_AI_rapi.pdf');
                     pdfDownloaded = true;
                 }
             } catch (_) {
                 pdfDownloaded = false;
             }
 
-            // Step 4: Render PDF (Fall back to Client-Side JS Engine if Backend API is 404/Offline)
+            // Step 4: AI Layout Rendering
             setStepState(3, 'completed');
             setStepState(4, 'active');
             progressBarFill.style.width = '90%';
@@ -218,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Client-Side Excel-to-PDF Conversion Engine (SheetJS + jsPDF)
+    // Client-Side AI Layout & PDF Generator Engine (SheetJS + jsPDF AutoTable)
     async function processExcelClientSide(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -267,32 +267,58 @@ document.addEventListener('DOMContentLoaded', () => {
                     let finalMatrix = cleanRows.map(r => validColIndices.map(c => r[c] !== undefined ? r[c] : ""));
 
                     // Extract Header & Data Body
-                    let headers = finalMatrix[0].map((val, idx) => String(val).trim() !== "" ? String(val).trim() : `Kolom ${idx + 1}`);
+                    let rawHeaders = finalMatrix[0].map((val, idx) => String(val).trim() !== "" ? String(val).trim() : `Kolom ${idx + 1}`);
                     let bodyRows = finalMatrix.slice(1);
 
-                    // Add index number column
-                    headers.unshift("#");
+                    const numCols = rawHeaders.length;
+
+                    // AI Layout Analyzer: Detect column types & auto alignment
+                    let colStylesObj = {
+                        0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } // # Index col
+                    };
+
+                    let columnAlignments = [];
+
+                    for (let c = 0; c < numCols; c++) {
+                        const hName = rawHeaders[c].toLowerCase();
+                        const samples = bodyRows.map(r => r[c] !== undefined ? String(r[c]).trim() : "").filter(v => v !== "");
+                        
+                        let align = 'left';
+                        if (anyMatch(hName, ["gaji", "harga", "total", "subtotal", "omset", "bayar", "pajak", "nominal", "rp", "idr", "persen", "%"])) {
+                            align = 'right';
+                        } else if (anyMatch(hName, ["no", "id", "kode", "nim", "nik", "status", "tanggal"])) {
+                            align = 'center';
+                        } else {
+                            // Check samples data pattern
+                            let isNumeric = samples.length > 0 && samples.every(v => !isNaN(v.replace(/,/g, '').replace(/\./g, '')));
+                            if (isNumeric) align = 'right';
+                        }
+
+                        columnAlignments.push(align);
+                        colStylesObj[c + 1] = { halign: align };
+                    }
+
+                    // Prepare Headers & Body with Index
+                    let headers = ["#", ...rawHeaders];
                     let formattedBody = bodyRows.map((r, i) => [i + 1, ...r]);
 
-                    const numCols = headers.length - 1; // minus index col
-
-                    // Determine Orientation: <= 6 cols -> Portrait, > 6 cols -> Landscape
+                    // Determine Orientation: <= 6 cols -> Portrait ('p'), > 6 cols -> Landscape ('l')
                     const orientation = numCols <= 6 ? 'p' : 'l';
 
-                    // Color theme options
+                    // Theme Colors
                     const selectedTheme = themeSelect ? themeSelect.value : 'blue';
                     let themeColor = [30, 64, 175]; // Ocean Blue
                     if (selectedTheme === 'emerald') themeColor = [5, 150, 105];
                     else if (selectedTheme === 'purple') themeColor = [124, 58, 237];
                     else if (selectedTheme === 'slate') themeColor = [51, 65, 85];
 
-                    // Margin options
+                    // Margins
                     const selectedMargin = marginSelect ? marginSelect.value : 'standard';
-                    let marginVal = 15; // 1.5 cm
-                    if (selectedMargin === 'narrow') marginVal = 10; // 1.0 cm
-                    else if (selectedMargin === 'wide') marginVal = 20; // 2.0 cm
+                    let marginVal = 15;
+                    if (selectedMargin === 'narrow') marginVal = 10;
+                    else if (selectedMargin === 'wide') marginVal = 20;
 
-                    // Font scaling for wide tables
+                    // Font scaling
                     let fontSize = 10;
                     if (numCols > 20) fontSize = 6;
                     else if (numCols > 12) fontSize = 7.5;
@@ -306,18 +332,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         format: 'a4'
                     });
 
-                    // Title Header
+                    // Title & AI Badge Header
                     doc.setFont("helvetica", "bold");
                     doc.setFontSize(14);
                     doc.setTextColor(30, 58, 138);
                     doc.text(`Dokumen Hasil Konversi Excel`, marginVal, marginVal);
 
                     doc.setFont("helvetica", "normal");
-                    doc.setFontSize(9);
+                    doc.setFontSize(8.5);
                     doc.setTextColor(100, 116, 139);
-                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}`, marginVal, marginVal + 6);
+                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}  |  [🤖 AI Smart Formatted]`, marginVal, marginVal + 6);
 
-                    // Generate AutoTable
+                    // Generate AutoTable with AI Column Alignments
                     doc.autoTable({
                         head: [headers],
                         body: formattedBody,
@@ -333,27 +359,22 @@ document.addEventListener('DOMContentLoaded', () => {
                         headStyles: {
                             fillColor: themeColor,
                             textColor: [255, 255, 255],
-                            fontStyle: 'bold',
-                            halign: 'left'
+                            fontStyle: 'bold'
                         },
                         alternateRowStyles: {
                             fillColor: [248, 250, 252]
                         },
-                        columnStyles: {
-                            0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 }
-                        },
+                        columnStyles: colStylesObj,
                         didDrawPage: function (data) {
-                            // Footer on each printed page
                             let str = `Halaman ${doc.internal.getNumberOfPages()}`;
                             doc.setFontSize(8);
                             doc.setTextColor(148, 163, 184);
                             doc.text(str, data.settings.margin.left, doc.internal.pageSize.height - 8);
-                            doc.text("Dikonversi secara otomatis | Smart Excel to PDF Engine", doc.internal.pageSize.width - data.settings.margin.right, doc.internal.pageSize.height - 8, { align: 'right' });
+                            doc.text("Dikonversi & Diformat Otomatis dengan AI Smart Layout Engine", doc.internal.pageSize.width - data.settings.margin.right, doc.internal.pageSize.height - 8, { align: 'right' });
                         }
                     });
 
-                    // Save PDF
-                    const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_rapi_standar.pdf';
+                    const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_rapi.pdf';
                     doc.save(outputFilename);
                     resolve(true);
 
@@ -366,6 +387,10 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             reader.readAsArrayBuffer(file);
         });
+    }
+
+    function anyMatch(str, keywords) {
+        return keywords.some(kw => str.includes(kw));
     }
 
     function triggerDownload(blob, filename) {

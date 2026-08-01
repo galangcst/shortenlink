@@ -14,7 +14,7 @@
                 color: #666;
             }
             @bottom-left {
-                content: "Dikonversi secara otomatis | Excel-to-PDF Engine";
+                content: "Dikonversi dengan AI Smart Layout Engine | Excel-to-PDF";
                 font-family: Arial, Helvetica, sans-serif;
                 font-size: 8pt;
                 color: #888;
@@ -24,24 +24,23 @@
         body {
             font-family: Arial, Helvetica, 'DejaVu Sans', sans-serif;
             font-size: {{ font_size|default("10pt") }};
-            color: #222222;
+            color: #1e293b;
             margin: 0;
             padding: 0;
             line-height: 1.4;
         }
 
         .header-container {
-            margin-bottom: 15px;
+            margin-bottom: 14px;
             border-bottom: 2px solid #2563eb;
             padding-bottom: 8px;
         }
 
         .doc-title {
-            font-size: 14pt;
+            font-size: 15pt;
             font-weight: bold;
             color: #1e3a8a;
             margin: 0 0 4px 0;
-            text-align: left;
         }
 
         .doc-meta {
@@ -54,11 +53,22 @@
             display: inline-block;
             background-color: #eff6ff;
             color: #1d4ed8;
-            padding: 2px 6px;
+            padding: 2px 8px;
             border-radius: 4px;
             font-weight: bold;
             font-size: 8pt;
-            margin-right: 8px;
+            margin-right: 6px;
+        }
+
+        .ai-badge {
+            display: inline-block;
+            background-color: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 8pt;
         }
 
         .warning-box {
@@ -75,6 +85,7 @@
             border-collapse: collapse;
             margin-top: 10px;
             page-break-inside: auto;
+            table-layout: fixed;
         }
 
         table.excel-table thead {
@@ -93,7 +104,6 @@
             font-size: {{ font_size|default("10pt") }};
             padding: {{ cell_padding|default("6px 8px") }};
             border: 1px solid #1e3a8a;
-            text-align: left;
             word-wrap: break-word;
         }
 
@@ -109,33 +119,15 @@
             background-color: #f8fafc;
         }
 
-        table.excel-table tr:hover {
-            background-color: #f1f5f9;
-        }
-
-        .text-right {
-            text-align: right;
-        }
-
-        .text-center {
-            text-align: center;
-        }
+        .align-left { text-align: left; }
+        .align-center { text-align: center; }
+        .align-right { text-align: right; }
 
         .footer-note {
-            margin-top: 15px;
+            margin-top: 14px;
             font-size: 8pt;
             color: #64748b;
             text-align: right;
-        }
-
-        /* Print utility fixes */
-        @media print {
-            body {
-                background: none;
-            }
-            .header-container {
-                page-break-after: avoid;
-            }
         }
     </style>
 </head>
@@ -145,8 +137,8 @@
         <p class="doc-meta">
             <span class="meta-tag">Sheet: {{ sheet_name|default("Sheet 1") }}</span>
             <span class="meta-tag">Orientasi: {{ orientation|upper }}</span>
-            <span class="meta-tag">Total Kolom: {{ num_cols }}</span>
-            <span class="meta-tag">Total Baris: {{ num_rows }}</span>
+            <span class="meta-tag">Kolom: {{ num_cols }} | Baris: {{ num_rows }}</span>
+            <span class="ai-badge">🤖 AI Layout Auto-Formatted</span>
         </p>
     </div>
 
@@ -159,18 +151,20 @@
     <table class="excel-table">
         <thead>
             <tr>
-                <th style="width: 35px;" class="text-center">#</th>
-                {% for col in headers %}
-                <th>{{ col }}</th>
+                <th style="width: 4%;" class="align-center">#</th>
+                {% for col in ai_layout.columns %}
+                <th style="width: {{ col.width_pct }}%;" class="align-{{ col.align }}">{{ col.header }}</th>
                 {% endfor %}
             </tr>
         </thead>
         <tbody>
             {% for row in rows %}
             <tr>
-                <td class="text-center" style="color: #64748b; font-weight: bold;">{{ loop.index }}</td>
+                <td class="align-center" style="color: #64748b; font-weight: bold;">{{ loop.index }}</td>
                 {% for cell in row %}
-                <td class="{% if cell is number %}text-right{% endif %}">
+                {% set col_meta = ai_layout.columns[loop.index0] if loop.index0 < ai_layout.columns|length else None %}
+                {% set align_cls = col_meta.align if col_meta else "left" %}
+                <td class="align-{{ align_cls }}">
                     {% if cell is none or cell == "" %}
                         <span style="color: #cbd5e1;">-</span>
                     {% else %}
@@ -184,7 +178,7 @@
     </table>
 
     <div class="footer-note">
-        Dicetak pada: {{ current_time }} WIB | Dokumen Rapi Standar
+        Diformat secara otomatis oleh AI Layout Engine pada: {{ current_time }} WIB
     </div>
 </body>
 </html>

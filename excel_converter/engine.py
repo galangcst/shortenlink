@@ -4,6 +4,7 @@ import datetime
 import pandas as pd
 import openpyxl
 from jinja2 import Environment, FileSystemLoader
+from ai_layout_engine import AILayoutOptimizer
 
 # PDF Conversion Backends
 HAS_WEASYPRINT = False
@@ -24,14 +25,13 @@ class ExcelEngineError(Exception):
 
 def process_excel(file_input, sheet_name=0):
     """
-    Fase 2: Mesin Ekstraksi & Logika Cerdas
+    Fase 2: Mesin Ekstraksi & Logika Cerdas + AI Layout Optimizer
     - membaca Excel via Pandas & openpyxl
     - unmerge sel gabungan & pembersihan otomatis (menghapus baris/kolom NaN)
+    - menganalisis perataan sel & lebar proporsional kolom dengan AI Layout Optimizer
     - menentukan orientasi Portrait (<=6 kolom) vs Landscape (>6 kolom)
-    - merender ukuran font dinamis & penanganan edge cases
     """
     try:
-        # Step 1: Load openpyxl to handle merged cells gracefully if file path is provided
         if isinstance(file_input, (str, bytes, io.BytesIO)):
             if isinstance(file_input, bytes):
                 wb = openpyxl.load_workbook(io.BytesIO(file_input), data_only=True)
@@ -40,7 +40,6 @@ def process_excel(file_input, sheet_name=0):
             else:
                 wb = openpyxl.load_workbook(file_input, data_only=True)
                 
-            # Pick target sheet
             if isinstance(sheet_name, int):
                 target_sheet_name = wb.sheetnames[sheet_name] if sheet_name < len(wb.sheetnames) else wb.sheetnames[0]
             else:
@@ -48,7 +47,7 @@ def process_excel(file_input, sheet_name=0):
                 
             ws = wb[target_sheet_name]
             
-            # Unmerge cells and fill values to prevent NaN displacement
+            # Unmerge cells and propagate top-left value
             for rng in list(ws.merged_cells.ranges):
                 top_left_val = ws.cell(row=rng.min_row, column=rng.min_col).value
                 ws.unmerge_cells(range_string=str(rng))
@@ -56,7 +55,6 @@ def process_excel(file_input, sheet_name=0):
                     for c in range(rng.min_col, rng.max_col + 1):
                         ws.cell(row=r, column=c, value=top_left_val)
                         
-            # Save updated workbook into memory buffer for pandas
             buffer = io.BytesIO()
             wb.save(buffer)
             buffer.seek(0)
@@ -70,25 +68,18 @@ def process_excel(file_input, sheet_name=0):
     if df_raw.empty:
         raise ExcelEngineError("File Excel tidak berisi data (kosong).")
 
-    # Step 2: Auto-Cleaning (Menghapus baris/kolom yang sepenuhnya kosong / NaN)
-    # Hapus baris sepenuhnya kosong
-    df_clean = df_raw.dropna(how='all', axis=0)
-    # Hapus kolom sepenuhnya kosong
-    df_clean = df_clean.dropna(how='all', axis=1)
+    # Step 2: Auto-Cleaning (Menghapus baris/kolom NaN)
+    df_clean = df_raw.dropna(how='all', axis=0).dropna(how='all', axis=1).reset_index(drop=True)
 
     if df_clean.empty:
         raise ExcelEngineError("File Excel tidak memiliki data yang valid setelah pembersihan baris/kolom kosong.")
 
-    # Trim leading/trailing blank rows & cols
-    df_clean = df_clean.reset_index(drop=True)
-
     # Header Detection
-    # Jika baris pertama berisi sebagian besar string/teks, gunakan sebagai header
     first_row = df_clean.iloc[0]
     headers = [str(val).strip() if pd.notna(val) else f"Kolom {i+1}" for i, val in enumerate(first_row)]
     data_rows = df_clean.iloc[1:].values.tolist()
 
-    # Sanitasi data rows (convert NaN -> "")
+    # Sanitasi data rows
     sanitized_rows = []
     for row in data_rows:
         new_row = []
@@ -96,7 +87,6 @@ def process_excel(file_input, sheet_name=0):
             if pd.isna(cell) or cell is None or str(cell).strip().lower() in ["nan", "none"]:
                 new_row.append("")
             elif isinstance(cell, float):
-                # Format float jika angka bulat
                 new_row.append(int(cell) if cell.is_integer() else round(cell, 4))
             else:
                 new_row.append(str(cell).strip())
@@ -105,8 +95,10 @@ def process_excel(file_input, sheet_name=0):
     num_cols = len(headers)
     num_rows = len(sanitized_rows)
 
-    # Step 3: Logika Penentu Orientasi Kertas & Dynamic Styling
-    # Jika kolom <= 6 -> Portrait, Jika kolom > 6 -> Landscape
+    # AI Layout Optimization Analysis
+    ai_layout = AILayoutOptimizer.analyze_table(headers, sanitized_rows)
+
+    # Step 3: Logika Orientasi & Dynamic Styling
     if num_cols <= 6:
         orientation = "portrait"
         font_size = "10pt"
@@ -130,7 +122,7 @@ def process_excel(file_input, sheet_name=0):
 
     warning_msg = None
     if num_cols > 30:
-        warning_msg = f"Tabel memiliki {num_cols} kolom. Ukuran teks telah dikecilkan secara otomatis agar muat pada dokumen PDF."
+        warning_msg = f"Tabel memiliki {num_cols} kolom. AI Layout Engine mengecilkan ukuran teks dan menyesuaikan lebar secara otomatis agar muat presisi."
 
     return {
         "headers": headers,
@@ -142,14 +134,13 @@ def process_excel(file_input, sheet_name=0):
         "cell_padding": cell_padding,
         "page_margin": page_margin,
         "warning_msg": warning_msg,
-        "sheet_name": target_sheet_name
+        "sheet_name": target_sheet_name,
+        "ai_layout": ai_layout
     }
 
 def convert_excel_to_pdf(excel_input, output_pdf_path=None, title="Dokumen Hasil Konversi Excel"):
     """
-    Fase 3: Templating CSS & Konversi PDF
-    - Menggabungkan data teratur ke HTML Jinja2 Template
-    - Menghasilkan PDF rapi standar dengan engine WeasyPrint / xhtml2pdf fallback
+    Fase 3: Templating CSS & Konversi PDF dengan AI Smart Auto-Format
     """
     data = process_excel(excel_input)
     
@@ -166,21 +157,20 @@ def convert_excel_to_pdf(excel_input, output_pdf_path=None, title="Dokumen Hasil
         cell_padding=data["cell_padding"],
         page_margin=data["page_margin"],
         warning_msg=data["warning_msg"],
+        ai_layout=data["ai_layout"],
         current_time=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     )
 
     pdf_bytes = io.BytesIO()
     
-    # Try WeasyPrint if available
     pdf_generated = False
     if HAS_WEASYPRINT:
         try:
             weasyprint.HTML(string=rendered_html).write_pdf(pdf_bytes)
             pdf_generated = True
-        except Exception as wp_err:
+        except Exception:
             pdf_generated = False
             
-    # Fallback to xhtml2pdf (pisa) which works anywhere seamlessly
     if not pdf_generated:
         pisa_status = pisa.CreatePDF(io.StringIO(rendered_html), dest=pdf_bytes)
         if pisa_status.err:
