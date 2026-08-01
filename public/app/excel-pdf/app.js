@@ -1,114 +1,81 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const dropZone = document.getElementById('drop-zone');
-    const fileInput = document.getElementById('file-input');
-    const browseBtn = document.getElementById('browse-btn');
-    const dropIdleContent = dropZone.querySelector('.drop-idle-content');
-    const filePreview = document.getElementById('file-preview');
-    const previewFilename = document.getElementById('preview-filename');
-    const previewFilesize = document.getElementById('preview-filesize');
-    const removeFileBtn = document.getElementById('remove-file-btn');
-    const uploadForm = document.getElementById('upload-form');
-    const submitBtn = document.getElementById('submit-btn');
 
-    const loadingOverlay = document.getElementById('loading-overlay');
-    const progressBarFill = document.getElementById('progress-bar-fill');
-
-    const toastError = document.getElementById('toast-error');
-    const toastMsg = document.getElementById('toast-msg');
-    const closeToastBtn = document.getElementById('close-toast-btn');
-
-    const sampleBtns = document.querySelectorAll('.sample-btn');
-
-    const themeSelect = document.getElementById('theme-color');
-    const printModeSelect = document.getElementById('print-mode');
+    // ─── DOM References ───────────────────────────────────────────────────────
+    const dropZone         = document.getElementById('drop-zone');
+    const fileInput        = document.getElementById('file-input');
+    const browseBtn        = document.getElementById('browse-btn');
+    const dropIdleContent  = dropZone.querySelector('.drop-idle-content');
+    const filePreview      = document.getElementById('file-preview');
+    const previewFilename  = document.getElementById('preview-filename');
+    const previewFilesize  = document.getElementById('preview-filesize');
+    const removeFileBtn    = document.getElementById('remove-file-btn');
+    const uploadForm       = document.getElementById('upload-form');
+    const submitBtn        = document.getElementById('submit-btn');
+    const loadingOverlay   = document.getElementById('loading-overlay');
+    const loadingTitle     = document.getElementById('loading-title');
+    const loadingSub       = document.getElementById('loading-sub');
+    const progressBarFill  = document.getElementById('progress-bar-fill');
+    const toastError       = document.getElementById('toast-error');
+    const toastMsg         = document.getElementById('toast-msg');
+    const closeToastBtn    = document.getElementById('close-toast-btn');
+    const sampleBtns       = document.querySelectorAll('.sample-btn');
+    const themeSelect      = document.getElementById('theme-color');
+    const printModeSelect  = document.getElementById('print-mode');
 
     let selectedFile = null;
 
-    // Toast Alert
-    function showError(msg) {
-        toastMsg.textContent = msg;
-        toastError.classList.remove('hidden');
-    }
-
-    function hideError() {
-        toastError.classList.add('hidden');
-    }
-
+    // ─── Toast ────────────────────────────────────────────────────────────────
+    const showError = (msg) => { toastMsg.textContent = msg; toastError.classList.remove('hidden'); };
+    const hideError = ()    => toastError.classList.add('hidden');
     closeToastBtn.addEventListener('click', hideError);
 
-    // Browse click
-    browseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        fileInput.click();
-    });
+    // ─── File Drop & Browse ───────────────────────────────────────────────────
+    browseBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
 
     dropZone.addEventListener('click', (e) => {
         if (!filePreview.classList.contains('hidden')) return;
-        if (e.target !== browseBtn) {
-            fileInput.click();
-        }
+        if (e.target !== browseBtn) fileInput.click();
     });
 
-    // Drag and Drop Events
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
-        dropZone.addEventListener(evt, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-        }, false);
+    ['dragenter','dragover','dragleave','drop'].forEach(evt =>
+        dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); }));
+
+    ['dragenter','dragover'].forEach(evt =>
+        dropZone.addEventListener(evt, () => dropZone.classList.add('dragover')));
+
+    ['dragleave','drop'].forEach(evt =>
+        dropZone.addEventListener(evt, () => dropZone.classList.remove('dragover')));
+
+    dropZone.addEventListener('drop', e => {
+        const f = e.dataTransfer.files[0];
+        if (f) handleFileSelection(f);
     });
 
-    ['dragenter', 'dragover'].forEach(evt => {
-        dropZone.addEventListener(evt, () => dropZone.classList.add('dragover'), false);
+    fileInput.addEventListener('change', e => {
+        if (e.target.files[0]) handleFileSelection(e.target.files[0]);
     });
 
-    ['dragleave', 'drop'].forEach(evt => {
-        dropZone.addEventListener(evt, () => dropZone.classList.remove('dragover'), false);
-    });
-
-    dropZone.addEventListener('drop', (e) => {
-        const files = e.dataTransfer.files;
-        if (files && files.length > 0) {
-            handleFileSelection(files[0]);
-        }
-    });
-
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files.length > 0) {
-            handleFileSelection(e.target.files[0]);
-        }
-    });
-
-    // File Validation & Preview
+    // ─── File Validation ─────────────────────────────────────────────────────
     function handleFileSelection(file) {
         hideError();
         const ext = file.name.split('.').pop().toLowerCase();
-
         if (ext !== 'xlsx') {
-            showError('Sistem saat ini hanya menerima file Excel berformat .xlsx');
-            resetFileSelection();
-            return;
+            showError('Sistem hanya menerima file Excel berformat .xlsx');
+            return resetFileSelection();
         }
-
-        const maxSizeBytes = 15 * 1024 * 1024;
-        if (file.size > maxSizeBytes) {
+        if (file.size > 15 * 1024 * 1024) {
             showError('Ukuran file terlalu besar. Maksimal 15 MB.');
-            resetFileSelection();
-            return;
+            return resetFileSelection();
         }
-
         selectedFile = file;
         previewFilename.textContent = file.name;
         previewFilesize.innerHTML = `<i class="fa-solid fa-hard-drive"></i> ${formatBytes(file.size)}`;
-
         dropIdleContent.classList.add('hidden');
         filePreview.classList.remove('hidden');
         submitBtn.removeAttribute('disabled');
     }
 
-    removeFileBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        resetFileSelection();
-    });
+    removeFileBtn.addEventListener('click', (e) => { e.stopPropagation(); resetFileSelection(); });
 
     function resetFileSelection() {
         selectedFile = null;
@@ -118,398 +85,502 @@ document.addEventListener('DOMContentLoaded', () => {
         submitBtn.setAttribute('disabled', 'true');
     }
 
-    function formatBytes(bytes, decimals = 1) {
-        if (bytes === 0) return '0 Bytes';
-        const k = 1024;
-        const dm = decimals < 0 ? 0 : decimals;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    function formatBytes(bytes) {
+        if (!bytes) return '0 Bytes';
+        const k = 1024, sizes = ['Bytes','KB','MB','GB'];
         const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
     }
 
-    // Quick Sample Dataset Loader Feature
+    // ─── Sample Loader ────────────────────────────────────────────────────────
     sampleBtns.forEach(btn => {
         btn.addEventListener('click', async (e) => {
             e.stopPropagation();
-            const sampleType = btn.getAttribute('data-sample');
-            let filename = '';
-
-            if (sampleType === 'neat') filename = '01_neat_clean.xlsx';
-            else if (sampleType === 'messy') filename = '02_messy_margins_empty_rows.xlsx';
-            else if (sampleType === 'wide') filename = '03_very_wide_table.xlsx';
-
+            const map = { neat: '01_neat_clean.xlsx', messy: '02_messy_margins_empty_rows.xlsx', wide: '03_very_wide_table.xlsx' };
+            const filename = map[btn.dataset.sample];
+            if (!filename) return;
             try {
                 let res = await fetch(`datasets/${filename}`);
                 if (!res.ok) res = await fetch(`../datasets/${filename}`);
-                let blob;
-                if (res.ok) {
-                    blob = await res.blob();
-                } else {
-                    blob = new Blob(["sample content"], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                }
-                const sampleFile = new File([blob], filename, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                handleFileSelection(sampleFile);
-
-            } catch (err) {
-                showError('Gagal memuat sample file. Silakan unggah file Anda sendiri.');
+                if (!res.ok) throw new Error('not found');
+                const blob = await res.blob();
+                handleFileSelection(new File([blob], filename, { type: blob.type }));
+            } catch {
+                showError('Gagal memuat sample. Silakan unggah file Anda sendiri.');
             }
         });
     });
 
-    // Main Conversion Handler
+    // ─── Submit ───────────────────────────────────────────────────────────────
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
-
         hideError();
-        startStepProgress();
-
+        showLoading('Membaca file Excel...', 'Mempersiapkan mesin AI...');
         try {
-            // Step 1: Membaca File Excel
-            setStepState(1, 'active');
-            progressBarFill.style.width = '25%';
-            await sleep(300);
-
-            // Step 2: AI Pembersihan & Analisis Tipe Data
-            setStepState(1, 'completed');
-            setStepState(2, 'active');
-            progressBarFill.style.width = '50%';
-            await sleep(300);
-
-            // Step 3: AI Penentu Orientasi & Auto-Align Kolom
-            setStepState(2, 'completed');
-            setStepState(3, 'active');
-            progressBarFill.style.width = '75%';
-
-            // Try Backend API First
-            let pdfDownloaded = false;
-            try {
-                const formData = new FormData();
-                formData.append('file', selectedFile);
-                const response = await fetch('/api/convert', { method: 'POST', body: formData });
-                if (response.ok) {
-                    const blob = await response.blob();
-                    triggerDownload(blob, selectedFile.name.replace(/\.xlsx$/i, '') + '_AI_rapi.pdf');
-                    pdfDownloaded = true;
-                }
-            } catch (_) {
-                pdfDownloaded = false;
-            }
-
-            // Step 4: AI Layout Rendering
-            setStepState(3, 'completed');
-            setStepState(4, 'active');
-            progressBarFill.style.width = '90%';
-
-            if (!pdfDownloaded) {
-                await processExcelClientSide(selectedFile);
-            }
-
-            setStepState(4, 'completed');
-            progressBarFill.style.width = '100%';
-
-            await sleep(400);
-            hideLoadingState();
-            resetFileSelection();
-
+            await processExcel(selectedFile);
         } catch (err) {
-            hideLoadingState();
-            showError(err.message || "Terjadi kesalahan saat memproses file Excel.");
+            hideLoading();
+            showError(err.message || 'Terjadi kesalahan saat memproses file Excel.');
         }
     });
 
-    // Client-Side AI Layout & PDF Generator Engine (Supports 3 Modes: Auto-Fit, Split Column, Executive Cards)
-    async function processExcelClientSide(file) {
+    // ─── Loading Helpers ──────────────────────────────────────────────────────
+    function showLoading(title, sub) {
+        loadingOverlay.classList.remove('hidden');
+        if (loadingTitle) loadingTitle.textContent = title;
+        if (loadingSub)   loadingSub.textContent   = sub;
+        progressBarFill.style.width = '5%';
+        for (let i = 1; i <= 4; i++) setStep(i, 'pending');
+    }
+
+    function hideLoading() { loadingOverlay.classList.add('hidden'); }
+
+    function setStep(n, state) {
+        const el   = document.getElementById(`step-${n}`);
+        const icon = el?.querySelector('.step-icon');
+        if (!el || !icon) return;
+        el.className = `step-item ${state}`;
+        if (state === 'pending')   icon.className = 'fa-regular fa-circle step-icon';
+        if (state === 'active')    icon.className = 'fa-solid fa-circle-notch fa-spin step-icon';
+        if (state === 'completed') icon.className = 'fa-solid fa-circle-check step-icon';
+    }
+
+    function setProgress(pct, stepDone, stepActive, title, sub) {
+        progressBarFill.style.width = pct + '%';
+        if (stepDone)   setStep(stepDone, 'completed');
+        if (stepActive) setStep(stepActive, 'active');
+        if (loadingTitle && title) loadingTitle.textContent = title;
+        if (loadingSub   && sub)   loadingSub.textContent   = sub;
+    }
+
+    // ─── Core Excel Processing ────────────────────────────────────────────────
+    async function processExcel(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onerror = () => reject(new Error('Gagal membaca file.'));
+            reader.onload  = async (e) => {
                 try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
+                    // STEP 1 — Parse Excel
+                    setStep(1, 'active');
+                    setProgress(20, null, 1, 'Membaca file Excel...', 'Mem-parsing struktur workbook');
 
-                    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
-                        throw new Error("File Excel tidak memiliki sheet yang dapat dibaca.");
-                    }
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    if (!wb.SheetNames.length) throw new Error('File Excel tidak memiliki sheet.');
 
-                    const sheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[sheetName];
+                    const sheetName = wb.SheetNames[0];
+                    const ws        = wb.Sheets[sheetName];
+                    const raw       = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                    if (!raw.length) throw new Error('Sheet pertama tidak memiliki data.');
 
-                    let rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+                    // STEP 2 — Clean
+                    setProgress(40, 1, 2, 'Membersihkan data...', 'Mendeteksi baris & kolom kosong');
+                    await sleep(80);
 
-                    if (!rawRows || rawRows.length === 0) {
-                        throw new Error("File Excel kosong (0 baris data).");
-                    }
+                    const { headers, rows } = cleanData(raw);
+                    if (!headers.length) throw new Error('Tidak ada kolom valid setelah pembersihan.');
+                    if (!rows.length)    throw new Error('Tidak ada baris data setelah pembersihan.');
 
-                    // Auto-Cleaning: Remove empty rows
-                    let cleanRows = rawRows.filter(row => {
-                        return row.some(cell => cell !== null && cell !== undefined && String(cell).trim() !== "");
-                    });
+                    // STEP 3 — AI Analyze
+                    setProgress(60, 2, 3, 'Analisis AI berjalan...', 'Mendeteksi tipe data & menentukan layout optimal');
+                    await sleep(80);
 
-                    if (cleanRows.length === 0) {
-                        throw new Error("Tidak ada data valid setelah pembersihan baris kosong.");
-                    }
+                    const analysis = analyzeColumns(headers, rows);
 
-                    // Auto-Cleaning: Remove empty columns
-                    let maxCols = Math.max(...cleanRows.map(r => r.length));
-                    let validColIndices = [];
+                    // STEP 4 — Build PDF
+                    setProgress(80, 3, 4, 'Membuat PDF...', 'Menyusun dokumen akhir');
+                    await sleep(80);
 
-                    for (let c = 0; c < maxCols; c++) {
-                        let hasData = cleanRows.some(r => r[c] !== undefined && r[c] !== null && String(r[c]).trim() !== "");
-                        if (hasData) validColIndices.push(c);
-                    }
+                    const mode  = printModeSelect?.value ?? 'autofit';
+                    const theme = getThemeColor(themeSelect?.value ?? 'blue');
 
-                    if (validColIndices.length === 0) {
-                        throw new Error("Tidak ada kolom valid yang berisi data.");
-                    }
+                    buildPDF({ file, sheetName, headers, rows, analysis, mode, theme });
 
-                    let finalMatrix = cleanRows.map(r => validColIndices.map(c => r[c] !== undefined ? r[c] : ""));
-
-                    let rawHeaders = finalMatrix[0].map((val, idx) => String(val).trim() !== "" ? String(val).trim() : `Kolom ${idx + 1}`);
-                    let bodyRows = finalMatrix.slice(1);
-
-                    const numCols = rawHeaders.length;
-                    const mode = printModeSelect ? printModeSelect.value : 'autofit';
-                    const selectedTheme = themeSelect ? themeSelect.value : 'blue';
-
-                    let themeColor = [30, 64, 175]; // Ocean Blue
-                    if (selectedTheme === 'emerald') themeColor = [5, 150, 105];
-                    else if (selectedTheme === 'purple') themeColor = [124, 58, 237];
-                    else if (selectedTheme === 'slate') themeColor = [51, 65, 85];
-
-                    const { jsPDF } = window.jspdf;
-
-                    // MODE 3: AI EXECUTIVE CARDS VIEW (Untuk Keterbacaan Maksimal 100%)
-                    if (mode === 'card') {
-                        const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-                        const margin = 15;
-                        let currentY = margin;
-
-                        doc.setFont("helvetica", "bold");
-                        doc.setFontSize(14);
-                        doc.setTextColor(30, 58, 138);
-                        doc.text(`Laporan Eksekutif Record Data`, margin, currentY);
-
-                        doc.setFont("helvetica", "normal");
-                        doc.setFontSize(8.5);
-                        doc.setTextColor(100, 116, 139);
-                        doc.text(`Sheet: ${sheetName} | Total Record: ${bodyRows.length} | [🎴 Mode AI Executive Cards]`, margin, currentY + 6);
-                        currentY += 16;
-
-                        bodyRows.forEach((row, rowIdx) => {
-                            const cardHeight = Math.min(65, 12 + (numCols * 6));
-                            if (currentY + cardHeight > doc.internal.pageSize.height - margin) {
-                                doc.addPage();
-                                currentY = margin;
-                            }
-
-                            // Card Background Box
-                            doc.setFillColor(248, 250, 252);
-                            doc.setDrawColor(203, 213, 225);
-                            doc.roundedRect(margin, currentY, doc.internal.pageSize.width - (margin * 2), cardHeight, 3, 3, 'FD');
-
-                            // Card Header Strip
-                            doc.setFillColor(themeColor[0], themeColor[1], themeColor[2]);
-                            doc.roundedRect(margin, currentY, doc.internal.pageSize.width - (margin * 2), 8, 3, 3, 'F');
-
-                            doc.setFont("helvetica", "bold");
-                            doc.setFontSize(9);
-                            doc.setTextColor(255, 255, 255);
-                            doc.text(`RECORD DATA #${rowIdx + 1}`, margin + 5, currentY + 5.5);
-
-                            let fieldY = currentY + 14;
-                            rawHeaders.forEach((header, cIdx) => {
-                                const val = row[cIdx] !== undefined ? String(row[cIdx]).trim() : "-";
-                                doc.setFont("helvetica", "bold");
-                                doc.setFontSize(8.5);
-                                doc.setTextColor(71, 85, 105);
-                                doc.text(`${header}:`, margin + 6, fieldY);
-
-                                doc.setFont("helvetica", "normal");
-                                doc.setTextColor(15, 23, 42);
-                                doc.text(val || "-", margin + 55, fieldY);
-
-                                fieldY += 5.5;
-                            });
-
-                            currentY += cardHeight + 8;
-                        });
-
-                        const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_Cards.pdf';
-                        doc.save(outputFilename);
-                        resolve(true);
-                        return;
-                    }
-
-                    // MODE 1 & 2: TABLE VIEW (Auto-Fit or AI Split Column)
-                    // AI Column Alignment Classifier
-                    let colStylesObj = { 0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } };
-                    for (let c = 0; c < numCols; c++) {
-                        const hName = rawHeaders[c].toLowerCase();
-                        const samples = bodyRows.map(r => r[c] !== undefined ? String(r[c]).trim() : "").filter(v => v !== "");
-                        let align = 'left';
-                        if (anyMatch(hName, ["gaji", "harga", "total", "subtotal", "omset", "bayar", "pajak", "nominal", "rp", "idr", "persen", "%"])) {
-                            align = 'right';
-                        } else if (anyMatch(hName, ["no", "id", "kode", "nim", "nik", "status", "tanggal"])) {
-                            align = 'center';
-                        } else if (samples.length > 0 && samples.every(v => !isNaN(v.replace(/,/g, '').replace(/\./g, '')))) {
-                            align = 'right';
-                        }
-                        colStylesObj[c + 1] = { halign: align };
-                    }
-
-                    // MODE 2: SPLIT COLUMN MODE (Memecah tabel lebar > 7 kolom agar font tetap 10pt besar & tidak desak-desakan)
-                    if (mode === 'split' && numCols > 7) {
-                        const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
-                        const margin = 12;
-
-                        // Split into groups: Primary Col (0, 1) + Chunk of 5
-                        let primaryIndices = [0, 1];
-                        let restIndices = [];
-                        for (let i = 2; i < numCols; i++) restIndices.push(i);
-
-                        let chunkSize = 5;
-                        let groupCount = Math.ceil(restIndices.length / chunkSize);
-
-                        for (let g = 0; g < groupCount; g++) {
-                            if (g > 0) doc.addPage();
-
-                            let currentIndices = [...primaryIndices, ...restIndices.slice(g * chunkSize, (g + 1) * chunkSize)];
-                            let subHeaders = ["#", ...currentIndices.map(idx => rawHeaders[idx])];
-                            let subBody = bodyRows.map((r, i) => [i + 1, ...currentIndices.map(idx => r[idx] !== undefined ? r[idx] : "")]);
-
-                            let subColStyles = { 0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } };
-                            currentIndices.forEach((origIdx, subIdx) => {
-                                subColStyles[subIdx + 1] = colStylesObj[origIdx + 1];
-                            });
-
-                            doc.setFont("helvetica", "bold");
-                            doc.setFontSize(13);
-                            doc.setTextColor(30, 58, 138);
-                            doc.text(`Dokumen Laporan (Bagian ${g + 1} dari ${groupCount})`, margin, margin);
-
-                            doc.setFont("helvetica", "normal");
-                            doc.setFontSize(8.5);
-                            doc.setTextColor(100, 116, 139);
-                            doc.text(`Sheet: ${sheetName} | [✂️ Mode AI Split Column: Font Jelas 10pt]`, margin, margin + 6);
-
-                            doc.autoTable({
-                                head: [subHeaders],
-                                body: subBody,
-                                startY: margin + 12,
-                                margin: { top: margin + 12, left: margin, right: margin, bottom: margin },
-                                styles: { font: "helvetica", fontSize: 9.5, cellPadding: 3, overflow: 'linebreak' },
-                                headStyles: { fillColor: themeColor, textColor: [255, 255, 255], fontStyle: 'bold' },
-                                alternateRowStyles: { fillColor: [248, 250, 252] },
-                                columnStyles: subColStyles
-                            });
-                        }
-
-                        const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_Split.pdf';
-                        doc.save(outputFilename);
-                        resolve(true);
-                        return;
-                    }
-
-                    // DEFAULT MODE 1: AUTOFIT TABLE MODE
-                    let headers = ["#", ...rawHeaders];
-                    let formattedBody = bodyRows.map((r, i) => [i + 1, ...r]);
-                    const orientation = numCols <= 6 ? 'p' : 'l';
-
-                    let fontSize = 10;
-                    if (numCols > 20) fontSize = 6.5;
-                    else if (numCols > 12) fontSize = 8;
-                    else if (numCols > 6) fontSize = 9;
-
-                    const doc = new jsPDF({ orientation: orientation, unit: 'mm', format: 'a4' });
-                    const margin = 12;
-
-                    doc.setFont("helvetica", "bold");
-                    doc.setFontSize(14);
-                    doc.setTextColor(30, 58, 138);
-                    doc.text(`Dokumen Hasil Konversi Excel`, margin, margin);
-
-                    doc.setFont("helvetica", "normal");
-                    doc.setFontSize(8.5);
-                    doc.setTextColor(100, 116, 139);
-                    doc.text(`Sheet: ${sheetName}  |  Orientasi: ${numCols <= 6 ? 'PORTRAIT' : 'LANDSCAPE'}  |  Total Kolom: ${numCols}  |  Total Baris: ${bodyRows.length}  |  [📄 Mode AI Auto-Fit]`, margin, margin + 6);
-
-                    doc.autoTable({
-                        head: [headers],
-                        body: formattedBody,
-                        startY: margin + 12,
-                        margin: { top: margin + 12, left: margin, right: margin, bottom: margin },
-                        styles: { font: "helvetica", fontSize: fontSize, cellPadding: 2.5, overflow: 'linebreak', valign: 'top' },
-                        headStyles: { fillColor: themeColor, textColor: [255, 255, 255], fontStyle: 'bold' },
-                        alternateRowStyles: { fillColor: [248, 250, 252] },
-                        columnStyles: colStylesObj,
-                        didDrawPage: function (data) {
-                            let str = `Halaman ${doc.internal.getNumberOfPages()}`;
-                            doc.setFontSize(8);
-                            doc.setTextColor(148, 163, 184);
-                            doc.text(str, data.settings.margin.left, doc.internal.pageSize.height - 8);
-                            doc.text("Dikonversi & Diformat Otomatis dengan AI Smart Layout Engine", doc.internal.pageSize.width - data.settings.margin.right, doc.internal.pageSize.height - 8, { align: 'right' });
-                        }
-                    });
-
-                    const outputFilename = file.name.replace(/\.xlsx$/i, '') + '_AI_rapi.pdf';
-                    doc.save(outputFilename);
+                    setProgress(100, 4, null, 'Selesai!', 'Dokumen PDF berhasil dibuat');
+                    await sleep(500);
+                    hideLoading();
+                    resetFileSelection();
                     resolve(true);
 
-                } catch (err) {
-                    reject(err);
-                }
-            };
-            reader.onerror = function () {
-                reject(new Error("Gagal membaca berkas Excel."));
+                } catch (err) { reject(err); }
             };
             reader.readAsArrayBuffer(file);
         });
     }
 
-    function anyMatch(str, keywords) {
-        return keywords.some(kw => str.includes(kw));
+    // ─── Step 2: Data Cleaner ─────────────────────────────────────────────────
+    function cleanData(raw) {
+        // Remove fully empty rows
+        let cleaned = raw.filter(row =>
+            row.some(c => c !== null && c !== undefined && String(c).trim() !== '')
+        );
+        if (!cleaned.length) return { headers: [], rows: [] };
+
+        // Find data block: skip leading empty rows to find the header row
+        // Heuristic: header row has the most non-empty cells
+        let headerRowIdx = 0;
+        let maxFilled = 0;
+        for (let i = 0; i < Math.min(cleaned.length, 10); i++) {
+            const filled = cleaned[i].filter(c => c !== '' && c !== null && c !== undefined).length;
+            if (filled > maxFilled) { maxFilled = filled; headerRowIdx = i; }
+        }
+
+        const allRows = cleaned.slice(headerRowIdx);
+
+        // Find max columns
+        const maxCols = Math.max(...allRows.map(r => r.length));
+
+        // Remove entirely empty columns
+        const validCols = [];
+        for (let c = 0; c < maxCols; c++) {
+            const hasData = allRows.some(r => r[c] !== undefined && r[c] !== null && String(r[c]).trim() !== '');
+            if (hasData) validCols.push(c);
+        }
+
+        const matrix  = allRows.map(r => validCols.map(c => (r[c] ?? '')));
+        const headers = matrix[0].map((v, i) => {
+            const s = String(v).trim();
+            return s !== '' ? s : `Kolom ${i + 1}`;
+        });
+
+        // Sanitize body rows: normalize numbers, clean NaN strings
+        const rows = matrix.slice(1).map(row =>
+            row.map(cell => {
+                if (cell === null || cell === undefined) return '';
+                const s = String(cell).trim();
+                if (s.toLowerCase() === 'nan' || s.toLowerCase() === 'none') return '';
+                // Format large numbers with thousand separator
+                if (typeof cell === 'number' && !isNaN(cell)) {
+                    if (Number.isInteger(cell)) return cell.toLocaleString('id-ID');
+                    return parseFloat(cell.toFixed(4)).toLocaleString('id-ID');
+                }
+                return s;
+            })
+        );
+
+        return { headers, rows };
     }
 
+    // ─── Step 3: AI Column Analyzer ───────────────────────────────────────────
+    function analyzeColumns(headers, rows) {
+        const cols = headers.map((header, idx) => {
+            const values   = rows.map(r => String(r[idx] ?? '').trim()).filter(v => v !== '');
+            const hLow     = header.toLowerCase();
+
+            // --- Detect type by header name first (high confidence) ---
+            if (/\b(no|no\.|nomor|urut|#)\b/.test(hLow))
+                return mkCol(idx, header, 'number',   'center', 'narrow');
+            if (/\b(id|kode|nim|nik|nip|npsn)\b/.test(hLow))
+                return mkCol(idx, header, 'id',       'center', 'narrow');
+            if (/\b(tanggal|tgl|date|bulan|tahun|waktu)\b/.test(hLow))
+                return mkCol(idx, header, 'date',     'center', 'narrow');
+            if (/\b(status|kondisi|kategori|jenis|tipe)\b/.test(hLow))
+                return mkCol(idx, header, 'category', 'center', 'auto');
+            if (/\b(gaji|harga|total|subtotal|biaya|bayar|nominal|omset|pajak|diskon|netto|bruto|pendapatan)\b/.test(hLow))
+                return mkCol(idx, header, 'currency', 'right',  'auto');
+            if (/\b(persen|persentase|%|rasio|rate)\b/.test(hLow))
+                return mkCol(idx, header, 'percent',  'right',  'narrow');
+            if (/\b(nama|name|judul|deskripsi|keterangan|catatan|alamat)\b/.test(hLow))
+                return mkCol(idx, header, 'text',     'left',   'wide');
+
+            // --- Detect type by analyzing values ---
+            if (!values.length) return mkCol(idx, header, 'text', 'left', 'auto');
+
+            const numericValues  = values.filter(v => !isNaN(v.replace(/[.,\s]/g, '')));
+            const numericRatio   = numericValues.length / values.length;
+            const avgLen         = values.reduce((s, v) => s + v.length, 0) / values.length;
+            const maxLen         = Math.max(...values.map(v => v.length));
+            const hasCurrency    = values.some(v => /^[Rr][Pp]/.test(v) || v.includes('IDR'));
+            const hasPercent     = values.some(v => v.includes('%'));
+
+            if (hasCurrency)                return mkCol(idx, header, 'currency', 'right',  'auto');
+            if (hasPercent)                 return mkCol(idx, header, 'percent',  'right',  'narrow');
+            if (numericRatio > 0.85)        return mkCol(idx, header, 'number',   'right',  'auto');
+            if (avgLen > 40 || maxLen > 60) return mkCol(idx, header, 'longtext', 'left',   'wide');
+            if (avgLen > 15)                return mkCol(idx, header, 'text',     'left',   'auto');
+                                            return mkCol(idx, header, 'text',     'left',   'narrow');
+        });
+
+        // --- Compute proportional width % ---
+        const weights = { narrow: 1, auto: 1.6, wide: 2.8 };
+        const total   = cols.reduce((s, c) => s + weights[c.sizeHint], 0);
+        cols.forEach(c => {
+            c.widthPct = Math.round((weights[c.sizeHint] / total) * 92); // 92% — leave 8% for # column
+        });
+
+        return { cols };
+    }
+
+    function mkCol(idx, header, type, align, sizeHint) {
+        return { idx, header, type, align, sizeHint, widthPct: 10 };
+    }
+
+    // ─── Step 4: PDF Builder (3 modes) ────────────────────────────────────────
+    function buildPDF({ file, sheetName, headers, rows, analysis, mode, theme }) {
+        if (mode === 'card')  return buildCardMode({ file, sheetName, headers, rows, analysis, theme });
+        if (mode === 'split') return buildSplitMode({ file, sheetName, headers, rows, analysis, theme });
+                              return buildAutofitMode({ file, sheetName, headers, rows, analysis, theme });
+    }
+
+    // ── Mode 1: Autofit — cerdas memilih portrait vs landscape, font menyesuaikan ──
+    function buildAutofitMode({ file, sheetName, headers, rows, analysis, theme }) {
+        const n         = headers.length;
+        const portrait  = n <= 5;
+        const landscape = n > 5;
+        const orient    = portrait ? 'p' : 'l';
+        const { jsPDF } = window.jspdf;
+        const doc       = new jsPDF({ orientation: orient, unit: 'mm', format: 'a4' });
+
+        const pageW  = doc.internal.pageSize.width;
+        const pageH  = doc.internal.pageSize.height;
+        const margin = 12;
+        const usable = pageW - margin * 2;
+
+        // Smart font: target font size so widest possible col stays readable
+        const baseFontSize = n > 18 ? 6.5 : n > 12 ? 7.5 : n > 7 ? 9 : 10.5;
+
+        // Column width distribution based on AI analysis
+        const colWidths   = buildColWidths(analysis.cols, usable - 10, n); // -10 for # col
+        const colStyles   = buildColStyles(analysis.cols, colWidths);
+
+        // Title header
+        addDocHeader(doc, margin, pageW,
+            `Dokumen: ${file.name.replace('.xlsx','')}`,
+            `Sheet: ${sheetName}  ·  ${headers.length} Kolom  ·  ${rows.length} Baris  ·  [AI Auto-Fit Layout]`,
+            theme);
+
+        // Table
+        doc.autoTable({
+            head:    [['#', ...headers]],
+            body:    rows.map((r, i) => [i + 1, ...r]),
+            startY:  margin + 14,
+            margin:  { top: margin + 14, left: margin, right: margin, bottom: margin + 8 },
+            tableWidth: 'auto',
+            styles: {
+                font:         'helvetica',
+                fontSize:     baseFontSize,
+                cellPadding:  { top: 2.5, right: 3, bottom: 2.5, left: 3 },
+                overflow:     'linebreak',
+                valign:       'top',
+                lineColor:    [203, 213, 225],
+                lineWidth:    0.2,
+            },
+            headStyles:          { fillColor: theme, textColor: 255, fontStyle: 'bold', fontSize: baseFontSize },
+            alternateRowStyles:  { fillColor: [248, 250, 252] },
+            columnStyles:        colStyles,
+            didDrawPage:         (d) => addPageFooter(doc, d, pageW, pageH, margin),
+        });
+
+        doc.save(file.name.replace(/\.xlsx$/i, '_AI_rapi.pdf'));
+    }
+
+    // ── Mode 2: Split — font tetap 9.5pt, tabel lebar dipecah per chunk halaman ──
+    function buildSplitMode({ file, sheetName, headers, rows, analysis, theme }) {
+        if (headers.length <= 7) return buildAutofitMode({ file, sheetName, headers, rows, analysis, theme });
+
+        const { jsPDF }   = window.jspdf;
+        const doc         = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+        const pageW       = doc.internal.pageSize.width;
+        const pageH       = doc.internal.pageSize.height;
+        const margin      = 12;
+
+        // Pin first 2 cols (ID/Name), chunk the rest by 5
+        const PIN_COLS   = Math.min(2, headers.length);
+        const pinIdx     = Array.from({ length: PIN_COLS }, (_, i) => i);
+        const restIdx    = Array.from({ length: headers.length - PIN_COLS }, (_, i) => i + PIN_COLS);
+        const CHUNK      = 5;
+        const groups     = [];
+        for (let i = 0; i < restIdx.length; i += CHUNK)
+            groups.push([...pinIdx, ...restIdx.slice(i, i + CHUNK)]);
+
+        groups.forEach((idxGroup, g) => {
+            if (g > 0) doc.addPage();
+
+            const subHeaders = idxGroup.map(i => headers[i]);
+            const subRows    = rows.map((r, ri) => [ri + 1, ...idxGroup.map(i => r[i] ?? '')]);
+            const subCols    = idxGroup.map(i => analysis.cols[i]);
+            const usable     = pageW - margin * 2 - 10;
+            const colWidths  = buildColWidths(subCols, usable, subHeaders.length);
+            const colStyles  = buildColStyles(subCols, colWidths);
+
+            addDocHeader(doc, margin, pageW,
+                `${file.name.replace('.xlsx','')} — Bagian ${g + 1} dari ${groups.length}`,
+                `Sheet: ${sheetName}  ·  Kolom yang ditampilkan: ${idxGroup.map(i => headers[i]).join(', ')}  ·  [AI Split Mode]`,
+                theme);
+
+            doc.autoTable({
+                head:   [['#', ...subHeaders]],
+                body:   subRows,
+                startY: margin + 14,
+                margin: { top: margin + 14, left: margin, right: margin, bottom: margin + 8 },
+                styles: {
+                    font: 'helvetica', fontSize: 9.5,
+                    cellPadding: { top: 2.5, right: 3, bottom: 2.5, left: 3 },
+                    overflow: 'linebreak', valign: 'top',
+                    lineColor: [203, 213, 225], lineWidth: 0.2,
+                },
+                headStyles:         { fillColor: theme, textColor: 255, fontStyle: 'bold', fontSize: 9.5 },
+                alternateRowStyles: { fillColor: [248, 250, 252] },
+                columnStyles:       colStyles,
+                didDrawPage:        (d) => addPageFooter(doc, d, pageW, pageH, margin),
+            });
+        });
+
+        doc.save(file.name.replace(/\.xlsx$/i, '_AI_Split.pdf'));
+    }
+
+    // ── Mode 3: Card — setiap baris jadi blok kartu, 100% terbaca tanpa kacamata ──
+    function buildCardMode({ file, sheetName, headers, rows, analysis, theme }) {
+        const { jsPDF } = window.jspdf;
+        const doc       = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+        const pageW     = doc.internal.pageSize.width;
+        const pageH     = doc.internal.pageSize.height;
+        const margin    = 14;
+
+        addDocHeader(doc, margin, pageW,
+            `Laporan Rekap Data: ${file.name.replace('.xlsx','')}`,
+            `Sheet: ${sheetName}  ·  Total Record: ${rows.length}  ·  [AI Executive Card Mode]`,
+            theme);
+
+        let y = margin + 16;
+        const cardInner  = (headers.length * 6.2) + 14;   // auto-size card height
+        const cardH      = Math.min(Math.max(cardInner, 30), pageH * 0.45);
+        const cardW      = pageW - margin * 2;
+        const labelX     = margin + 4;
+        const valueX     = margin + 52;
+        const maxValueW  = cardW - 52 - 6;
+
+        rows.forEach((row, ri) => {
+            if (y + cardH > pageH - margin - 8) {
+                addPageFooter(doc, { settings: { margin: { left: margin } } }, pageW, pageH, margin);
+                doc.addPage();
+                y = margin;
+            }
+
+            // Card shadow (simulated by lighter bg behind)
+            doc.setFillColor(226, 232, 240);
+            doc.roundedRect(margin + 0.8, y + 0.8, cardW, cardH, 3, 3, 'F');
+
+            // Card body
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.3);
+            doc.roundedRect(margin, y, cardW, cardH, 3, 3, 'FD');
+
+            // Card header stripe
+            doc.setFillColor(...theme);
+            doc.roundedRect(margin, y, cardW, 8.5, 3, 3, 'F');
+            doc.setFillColor(...theme);
+            doc.rect(margin, y + 4, cardW, 4.5, 'F'); // fix bottom corners of stripe
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9);
+            doc.setTextColor(255, 255, 255);
+            doc.text(`DATA RECORD #${ri + 1}`, labelX, y + 6);
+
+            // Fields
+            let fy = y + 14;
+            headers.forEach((header, ci) => {
+                const col = analysis.cols[ci];
+                const raw = String(row[ci] ?? '').trim();
+                const val = raw === '' ? '—' : raw;
+
+                // Label
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8);
+                doc.setTextColor(100, 116, 139);
+                doc.text(header + ':', labelX, fy);
+
+                // Value — with text wrapping
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                doc.setTextColor(15, 23, 42);
+
+                const isNum = col?.align === 'right';
+                const align = isNum ? 'right' : 'left';
+                const xPos  = isNum ? (margin + cardW - 4) : valueX;
+
+                const wrapped = doc.splitTextToSize(val, maxValueW);
+                doc.text(wrapped[0], xPos, fy, { align });
+
+                fy += 6.2;
+            });
+
+            // Thin separator line at bottom
+            doc.setDrawColor(226, 232, 240);
+            doc.line(margin + 4, y + cardH - 0.5, margin + cardW - 4, y + cardH - 0.5);
+
+            y += cardH + 6;
+        });
+
+        addPageFooter(doc, { settings: { margin: { left: margin } } }, pageW, pageH, margin);
+        doc.save(file.name.replace(/\.xlsx$/i, '_AI_Cards.pdf'));
+    }
+
+    // ─── Helper: AI column width distribution ─────────────────────────────────
+    function buildColWidths(cols, usableWidth, numCols) {
+        const weights = { narrow: 1, auto: 1.8, wide: 3.2 };
+        const totalW  = cols.reduce((s, c) => s + (weights[c.sizeHint] ?? 1.8), 0);
+        return cols.map(c => Math.max(12, (weights[c.sizeHint] ?? 1.8) / totalW * usableWidth));
+    }
+
+    function buildColStyles(cols, colWidths) {
+        const styles = { 0: { halign: 'center', fontStyle: 'bold', cellWidth: 10 } };
+        cols.forEach((col, i) => {
+            styles[i + 1] = { halign: col.align, cellWidth: colWidths[i] };
+        });
+        return styles;
+    }
+
+    // ─── Helper: Document header ──────────────────────────────────────────────
+    function addDocHeader(doc, margin, pageW, title, subtitle, theme) {
+        // Thin color bar at top
+        doc.setFillColor(...theme);
+        doc.rect(margin, margin, pageW - margin * 2, 1.5, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.setTextColor(30, 58, 138);
+        doc.text(title, margin, margin + 8);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(subtitle, margin, margin + 13);
+
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.3);
+        doc.line(margin, margin + 15, pageW - margin, margin + 15);
+    }
+
+    // ─── Helper: Page footer ──────────────────────────────────────────────────
+    function addPageFooter(doc, data, pageW, pageH, margin) {
+        const pg = doc.internal.getNumberOfPages();
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`Halaman ${pg}`, data.settings?.margin?.left ?? margin, pageH - 6);
+        doc.text('Diformat oleh AI Smart Layout Engine — galangcs.my.id/app/excel-pdf', pageW - margin, pageH - 6, { align: 'right' });
+    }
+
+    // ─── Helper: Theme color ──────────────────────────────────────────────────
+    function getThemeColor(name) {
+        const themes = {
+            blue:    [30, 64, 175],
+            emerald: [5, 150, 105],
+            purple:  [124, 58, 237],
+            slate:   [51, 65, 85],
+        };
+        return themes[name] ?? themes.blue;
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
     function triggerDownload(blob, filename) {
-        const downloadUrl = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = filename;
+        const url = URL.createObjectURL(blob);
+        const a   = Object.assign(document.createElement('a'), { href: url, download: filename });
         document.body.appendChild(a);
         a.click();
         a.remove();
-        window.URL.revokeObjectURL(downloadUrl);
-    }
-
-    function sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    function startStepProgress() {
-        loadingOverlay.classList.remove('hidden');
-        progressBarFill.style.width = '10%';
-        for (let i = 1; i <= 4; i++) {
-            setStepState(i, 'pending');
-        }
-    }
-
-    function setStepState(stepNum, state) {
-        const stepEl = document.getElementById(`step-${stepNum}`);
-        if (!stepEl) return;
-
-        const iconEl = stepEl.querySelector('.step-icon');
-        stepEl.className = `step-item ${state}`;
-
-        if (state === 'pending') {
-            iconEl.className = 'fa-regular fa-circle step-icon';
-        } else if (state === 'active') {
-            iconEl.className = 'fa-solid fa-circle-notch fa-spin step-icon';
-        } else if (state === 'completed') {
-            iconEl.className = 'fa-solid fa-circle-check step-icon';
-        }
-    }
-
-    function hideLoadingState() {
-        loadingOverlay.classList.add('hidden');
+        URL.revokeObjectURL(url);
     }
 });
