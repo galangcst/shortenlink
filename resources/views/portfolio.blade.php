@@ -260,6 +260,41 @@
 
         <div class="feature reverse">
           <div class="feature-img">
+            <a href="{{ asset('app/id-card/index.html') }}" class="feature-img-link">
+              <div style="background: linear-gradient(135deg, #1e3a8a, #3b82f6); height: 100%; min-height: 200px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #fff; font-size: 3rem;">
+                <i class="fa-solid fa-id-card"></i>
+              </div>
+            </a>
+          </div>
+          <div class="feature-text">
+            <h4 class="feature-title"><a href="{{ asset('app/id-card/index.html') }}">ID Card Builder Massal</a></h4>
+            <div class="feature-desc">
+              <p>
+                Aplikasi generator kartu ujian/pelajar massal berbasis web.
+                Dilengkapi impor Excel dengan dynamic mapping, auto-sync foto massal,
+                editor canvas drag-and-drop, QR Code dinamis, dan ekspor PDF siap cetak dengan crop marks.
+              </p>
+            </div>
+            <ul class="feature-tech">
+              <li>JavaScript</li>
+              <li>SheetJS</li>
+              <li>jsPDF</li>
+              <li>Canvas</li>
+            </ul>
+            <div class="feature-links">
+              <a href="{{ asset('app/id-card/index.html') }}" aria-label="External Link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature reverse">
+          <div class="feature-img">
             <a href="#" class="feature-img-link">
               <img
                 src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=web%20application%20dashboard%20for%20thesis%20guidance%20system%2C%20dark%20navy%20ui%2C%20teal%20accents%2C%20clean%20modern%20design%2C%20rest%20api&image_size=landscape_4_3"
