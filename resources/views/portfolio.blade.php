@@ -293,6 +293,41 @@
           </div>
         </div>
 
+        <div class="feature">
+          <div class="feature-img">
+            <a href="{{ asset('app/excel-pdf/index.html') }}" class="feature-img-link">
+              <div style="background: linear-gradient(135deg, #059669, #10b981); height: 100%; min-height: 200px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #fff; font-size: 3rem;">
+                📊
+              </div>
+            </a>
+          </div>
+          <div class="feature-text">
+            <h4 class="feature-title"><a href="{{ asset('app/excel-pdf/index.html') }}">Smart Excel to PDF Converter</a></h4>
+            <div class="feature-desc">
+              <p>
+                Aplikasi konversi file Excel (.xlsx) ke PDF otomatis dengan pembersihan data berantakan (NaN),
+                penentuan orientasi halaman cerdas (Portrait vs Landscape), serta tata letak baku standar cetak.
+              </p>
+            </div>
+            <ul class="feature-tech">
+              <li>Python</li>
+              <li>FastAPI</li>
+              <li>Pandas</li>
+              <li>WeasyPrint</li>
+              <li>Drag & Drop UI</li>
+            </ul>
+            <div class="feature-links">
+              <a href="{{ asset('app/excel-pdf/index.html') }}" aria-label="External Link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+
         <div class="feature reverse">
           <div class="feature-img">
             <a href="#" class="feature-img-link">
